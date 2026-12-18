@@ -38,6 +38,7 @@
 
       <div class="sidebar-section">System</div>
       <a href="#" data-panel="audit-logs"><span class="nav-icon">📋</span> Audit Logs</a>
+      <a href="#" data-panel="sync"><span class="nav-icon">🔄</span> Sync Foreclosure</a>
       <a href="/" target="_blank"><span class="nav-icon">🌐</span> View Site</a>
     </nav>
     <div class="sidebar-footer">
@@ -382,6 +383,34 @@
         </div>
       </div>
 
+      <!-- ── SYNC FORECLOSURE ────────────────────────────────── -->
+      <div id="panel-sync" class="panel hidden">
+        <div class="form-card" style="max-width:520px;">
+          <h3 style="margin-bottom:6px;">🔄 Foreclosure Portal Sync</h3>
+          <p class="text-muted mb-2" style="font-size:13px;">
+            Logs into the configured foreclosure portal, fetches new Bengaluru listings,
+            and upserts them into BidBengaluru. Sold listings are auto-removed.
+          </p>
+          <div style="background:#fffde7;border:1px solid #f9d900;border-radius:8px;padding:12px;margin-bottom:16px;font-size:12.5px;">
+            <strong>Configure in .env:</strong><br>
+            FORECLOSURE_LOGIN_URL=https://your-portal.com/login<br>
+            FORECLOSURE_EMAIL=your@email.com<br>
+            FORECLOSURE_PASSWORD=yourpassword
+          </div>
+          <div class="flex gap-2 mb-2">
+            <button class="btn btn-gold" id="btn-sync-live">▶ Run Live Sync</button>
+            <button class="btn btn-outline" id="btn-sync-dry">🧪 Dry Run (no DB writes)</button>
+          </div>
+          <div id="sync-result" class="hidden mt-2" style="background:#f4f6fa;border-radius:8px;padding:14px;font-family:monospace;font-size:13px;white-space:pre-wrap;"></div>
+          <hr style="margin:20px 0;">
+          <h4 style="margin-bottom:10px;">📅 Auto-Sync Schedule</h4>
+          <p class="text-muted" style="font-size:13px;">
+            Interval: <strong id="sync-interval">—</strong> minutes<br>
+            Set <code>FORECLOSURE_SYNC_INTERVAL_MINUTES</code> in .env to change.
+          </p>
+        </div>
+      </div>
+
       <!-- ── AUDIT LOGS ─────────────────────────────────────────── -->
       <div id="panel-audit-logs" class="panel hidden">
         <div class="table-wrap">
@@ -427,7 +456,7 @@
 
 <script>
 // ── Admin JS ──────────────────────────────────────────────────────────────────
-const PANELS = ['dashboard','kyc-queue','users','listings','add-listing','enquiries','visits','payments','audit-logs'];
+const PANELS = ['dashboard','kyc-queue','users','listings','add-listing','enquiries','visits','payments','audit-logs','sync'];
 let currentPanel = 'dashboard';
 let currentKycMobile = '';
 
@@ -466,7 +495,7 @@ function showPanel(id) {
     'dashboard':'Dashboard','kyc-queue':'KYC Review Queue','users':'All Users',
     'listings':'Manage Listings','add-listing':'Add Listing',
     'enquiries':'Enquiries / CRM','visits':'Site Visits',
-    'payments':'Payments','audit-logs':'Audit Log',
+    'payments':'Payments','audit-logs':'Audit Log','sync':'Sync Foreclosure',
   }[id] || id;
   currentPanel = id;
   loadPanel(id);
@@ -481,6 +510,7 @@ function loadPanel(id) {
   else if (id === 'visits') loadVisits();
   else if (id === 'payments') loadPayments();
   else if (id === 'audit-logs') loadAuditLogs();
+  else if (id === 'sync') { document.getElementById('sync-interval').textContent = '60 (default)'; }
 }
 
 function refreshCurrentPanel() { loadPanel(currentPanel); }
@@ -624,6 +654,7 @@ async function loadListings() {
       <td>₹${fmt(l.highest_bid)}</td>
       <td>${l.apply_by}</td>
       <td>
+        <button class="btn btn-xs btn-gold" onclick="markSold(${l.id},'${l.title.replace(/'/g,'')}')">Sold</button>
         <button class="btn btn-xs btn-danger" onclick="deleteListing(${l.id},'${l.title.replace(/'/g,'')}')">Del</button>
       </td>
     </tr>`).join('') || '<tr><td colspan="9" class="text-muted text-center">No listings</td></tr>';
@@ -635,6 +666,15 @@ async function deleteListing(id, title) {
   try {
     await adminFetch(`/api/admin/listings/${id}`, { method: 'DELETE' });
     toast(`Listing #${id} deleted`, 'success');
+    loadListings();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function markSold(id, title) {
+  if (!confirm(`Mark listing #${id} as SOLD?\n"${title}"\n\nThis removes it from public view immediately.`)) return;
+  try {
+    await adminFetch(`/api/listings/${id}/mark-sold`, { method: 'PATCH' });
+    toast(`Listing #${id} marked as SOLD and removed from public view.`, 'success');
     loadListings();
   } catch(e) { toast(e.message, 'error'); }
 }
@@ -797,6 +837,34 @@ async function loadAuditLogs() {
     </tr>`).join('') || '<tr><td colspan="6" class="text-muted text-center">No audit logs</td></tr>';
   } catch(e) { tbody.innerHTML = `<tr><td colspan="6">${e.message}</td></tr>`; }
 }
+
+// ── Foreclosure Sync ──────────────────────────────────────────────────────────
+async function runSync(dryRun) {
+  const btn = dryRun ? document.getElementById('btn-sync-dry') : document.getElementById('btn-sync-live');
+  const result = document.getElementById('sync-result');
+  btn.disabled = true;
+  btn.textContent = 'Running…';
+  result.classList.remove('hidden');
+  result.textContent = 'Connecting to foreclosure portal…';
+
+  try {
+    const data = await adminFetch(`/api/admin/sync-foreclosure?dry_run=${dryRun}`, { method: 'POST' });
+    result.style.background = '#edfaf2';
+    result.textContent = JSON.stringify(data, null, 2);
+    toast(`Sync complete: ${data.new||0} new, ${data.updated||0} updated, ${data.sold_marked||0} sold`, 'success');
+    loadDashboard();
+  } catch(e) {
+    result.style.background = '#fdf0f0';
+    result.textContent = `Error: ${e.message}`;
+    toast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = dryRun ? '🧪 Dry Run (no DB writes)' : '▶ Run Live Sync';
+  }
+}
+
+document.getElementById('btn-sync-live')?.addEventListener('click', () => runSync(false));
+document.getElementById('btn-sync-dry')?.addEventListener('click',  () => runSync(true));
 
 // ── Event Bindings ────────────────────────────────────────────────────────────
 document.querySelectorAll('[data-panel]').forEach(el => {

@@ -29,6 +29,12 @@ class Settings:
 
     MAPS_API_KEY: str = os.getenv("MAPS_API_KEY", "")
 
+    # ── Foreclosure sync credentials (never hardcode — always from .env) ──────
+    FORECLOSURE_LOGIN_URL: str = os.getenv("FORECLOSURE_LOGIN_URL", "")
+    FORECLOSURE_EMAIL: str = os.getenv("FORECLOSURE_EMAIL", "")
+    FORECLOSURE_PASSWORD: str = os.getenv("FORECLOSURE_PASSWORD", "")
+    FORECLOSURE_SYNC_INTERVAL_MINUTES: int = int(os.getenv("FORECLOSURE_SYNC_INTERVAL_MINUTES", "60"))
+
     # Directories
     DATA_DIR: Path = BASE_DIR / "data"
     LOGS_DIR: Path = BASE_DIR / "logs"
@@ -39,6 +45,196 @@ class Settings:
     DOCS_DIR: Path = UPLOADS_DIR / "documents"
     RECEIPTS_DIR: Path = UPLOADS_DIR / "receipts"
     FIELD_VISITS_DIR: Path = UPLOADS_DIR / "field_visits"
+
+    # ── 5 Bengaluru Zones ─────────────────────────────────────────────────────
+    # Each zone has: label, color (hex), and all known localities
+    ZONES = {
+        "ZONE1_MG_ROAD": {
+            "label": "Zone 1 — MG Road (CBD)",
+            "short": "MG Road",
+            "color": "#2ecc71",       # Green
+            "color_dark": "#1a8a4a",
+            "localities": [
+                # North
+                "Cubbon Road", "Shivajinagar", "Tasker Town", "Commercial Street",
+                "Infantry Road", "Cunningham Road", "Vasanth Nagar",
+                # South
+                "Brigade Road", "Residency Road", "Ashok Nagar", "Shanthala Nagar",
+                "Richmond Town", "Langford Town", "Shanthi Nagar",
+                # East
+                "Trinity Circle", "Ulsoor", "Halasuru", "Victoria Layout",
+                "Austin Town", "Cambridge Layout", "Indiranagar",
+                # West
+                "Church Street", "St Marks Road", "Lavelle Road",
+                "Vittal Mallya Road", "Kasturba Road", "Cubbon Park", "Vidhana Soudha",
+            ],
+        },
+        "ZONE2_ELECTRONIC_CITY": {
+            "label": "Zone 2 — Electronic City",
+            "short": "Electronic City",
+            "color": "#e67e22",       # Orange
+            "color_dark": "#a05000",
+            "localities": [
+                # South
+                "Bommasandra", "Hebbagodi", "Chandapura", "Surya City", "Attibele",
+                # East
+                "Electronic City Phase 1", "Electronic City Phase 2",
+                "Veerasandra", "Huskur", "Rayasandra", "Anekal Road", "Dommasandra",
+                # West
+                "Neeladri Nagar", "Bettadasanapura", "Hulimavu", "Begur",
+                "Koppa Gate", "Jigani",
+                # North border
+                "Konappana Agrahara", "Singasandra", "Kudlu Gate", "Bommanahalli",
+                "Hosur Road",
+            ],
+        },
+        "ZONE3_SARJAPUR": {
+            "label": "Zone 3 — Sarjapur Road",
+            "short": "Sarjapur Road",
+            "color": "#9b59b6",       # Purple
+            "color_dark": "#6c3483",
+            "localities": [
+                # South
+                "Haralur Road", "Kasavanahalli", "Hadosiddapura",
+                "Choodasandra", "Gattahalli", "Kodathi",
+                # East
+                "Carmelaram", "Doddakannelli", "Kaikondrahalli", "Sulikunte",
+                "Sarjapur Town", "Chambenahalli",
+                # West
+                "Bellandur", "Iblur Junction", "Agara", "HSR Layout",
+                "Jakkasandra", "Koramangala",
+                # North
+                "Kadubeesanahalli", "Panathur", "Devarabeesanahalli", "ORR",
+                "Marathahalli",
+            ],
+        },
+        "ZONE4_WHITEFIELD": {
+            "label": "Zone 4 — Whitefield",
+            "short": "Whitefield",
+            "color": "#00bcd4",       # Aqua
+            "color_dark": "#007a8c",
+            "localities": [
+                # South
+                "Varthur Kodi", "Ramagondanahalli", "Siddapura", "Borewell Road",
+                "Thubarahalli", "Gunjur", "Varthur",
+                # East
+                "Kadugodi", "Hopefarm Junction", "Channasandra", "Seegehalli",
+                "Kannamangala", "Soukya Road", "Hoskote",
+                # West
+                "Hoodi", "Mahadevapura", "Brookefield", "AECS Layout",
+                "Kundalahalli", "Doddanekkundi", "Garudacharpalya",
+                # North
+                "Pattandur Agrahara", "Nallurhalli", "KR Puram",
+                "ITPL", "EPIP Zone", "Whitefield Main Road",
+            ],
+        },
+        "ZONE5_DEVANAHALLI": {
+            "label": "Zone 5 — Devanahalli Airport",
+            "short": "Devanahalli",
+            "color": "#34495e",       # Dark slate
+            "color_dark": "#1a2530",
+            "localities": [
+                # South
+                "Sadahalli Gate", "Chikkajala", "Bettahalsoor", "Vidyanagar Cross",
+                "Bagalur", "Yelahanka", "Jakkur",
+                # East
+                "Devanahalli Town", "Boodihal", "Budigere Cross", "Mandur",
+                "Sulibele", "Aerospace Park", "KIADB",
+                # West
+                "Rajankunte", "Doddaballapur Road", "IVC Road",
+                "Hegganahalli", "Meenakunte",
+                # North
+                "Avathi", "Nandi Hills", "Karahalli", "Chikkaballapur Road",
+                "Kempegowda International Airport",
+            ],
+        },
+    }
+
+    # ── Full Asset Taxonomy ───────────────────────────────────────────────────
+    # asset_group → item_kind values
+    ASSET_TAXONOMY = {
+        # Moveable
+        "2_wheeler": {
+            "label": "Two-Wheelers",
+            "move_type": "moveable",
+            "kinds": {
+                "scooty":        "Scooter / Scooty",
+                "commuter_bike": "Commuter Bike",
+                "sport_cruiser": "Sport / Cruiser Bike",
+                "electric_2w":   "Electric Two-Wheeler",
+            },
+        },
+        "4_wheeler": {
+            "label": "Cars / Four-Wheelers",
+            "move_type": "moveable",
+            "kinds": {
+                "hatchback":   "Hatchback",
+                "sedan":       "Sedan",
+                "suv_muv":     "SUV / MUV",
+                "luxury_car":  "Luxury Car",
+                "fleet_taxi":  "Fleet / Taxi",
+                "electric_car":"Electric Car",
+            },
+        },
+        "commercial_heavy": {
+            "label": "Commercial Vehicles",
+            "move_type": "moveable",
+            "kinds": {
+                "delivery_van": "Delivery Van",
+                "pickup_lcv":   "Pickup / LCV",
+                "lorry_truck":  "Truck / Lorry",
+                "bus":          "Bus",
+                "construction": "Construction Vehicle",
+            },
+        },
+        # Non-moveable — Residential
+        "residential": {
+            "label": "Residential Properties",
+            "move_type": "non_moveable",
+            "kinds": {
+                "flat_apartment":   "Flat / Apartment",
+                "individual_house": "Individual House / Villa",
+                "residential_plot": "Residential Plot / Site",
+                "farmhouse":        "Farmhouse",
+                "row_house":        "Row House / Townhouse",
+            },
+        },
+        # Non-moveable — Commercial
+        "commercial_land": {
+            "label": "Commercial Properties",
+            "move_type": "non_moveable",
+            "kinds": {
+                "office_space":         "Office Space",
+                "retail_shop":          "Retail Shop / Showroom",
+                "commercial_building":  "Commercial Building",
+                "industrial_plot":      "Industrial Plot / Shed",
+                "warehouse":            "Warehouse / Godown",
+            },
+        },
+        # Non-moveable — Land (NEW)
+        "land": {
+            "label": "Land",
+            "move_type": "non_moveable",
+            "kinds": {
+                "agricultural_land": "Agricultural Land",
+                "industrial_land":   "Industrial Land",
+                "land_for_lease":    "Land for Lease",
+                "vacant_land":       "Vacant Land / Fields",
+                "layout_plot":       "Layout Plot / BDA Site",
+                "converted_land":    "DC Converted Land",
+            },
+        },
+        # Other Assets
+        "other_assets": {
+            "label": "Other Assets",
+            "move_type": "moveable",
+            "kinds": {
+                "plant_machinery": "Plant & Machinery",
+                "gold_valuables":  "Gold / Valuables",
+                "equipment":       "Equipment / Tools",
+            },
+        },
+    }
 
     # Subscription tier permissions (enforced server-side)
     PLAN_PERMISSIONS = {

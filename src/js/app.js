@@ -135,7 +135,19 @@ function initWebSocket() {
         if (msg.type === 'visitor_count') {
           document.querySelectorAll('.live-visitor-count').forEach(el => el.textContent = msg.count);
         }
-        if (msg.type === 'new_bid') {
+        if (msg.type === 'ticker_update') {
+          // Refresh ticker with new foreclosure sync data
+          fetch('/api/listings/ticker').then(r => r.json()).then(items => {
+            const track = document.getElementById('ticker-track');
+            if (track && items.length) {
+              const icons = { residential:'🏠', commercial_land:'🏢', land:'🌾', '2_wheeler':'🛵', '4_wheeler':'🚗', commercial_heavy:'🚛', other_assets:'🏷️' };
+              const fmt = n => Number(n||0).toLocaleString('en-IN');
+              const html = items.map(l => `<span>${icons[l.asset_group]||'🏷️'} <strong>${l.title}</strong> · ₹${fmt(l.base_price)} · ${l.bank_name} · ${l.public_area||''} 📅 ${l.auction_date||''}</span>`).join('');
+              track.innerHTML = html + html;
+            }
+          }).catch(()=>{});
+          toast(`${msg.new || 0} new + ${msg.updated || 0} updated listings synced from portal`, 'info');
+        }
           const el = document.querySelector(`#card-${msg.listing_id} .amount.highest`);
           if (el) el.textContent = `₹${Number(msg.amount).toLocaleString('en-IN')}`;
           toast(`New bid of ₹${Number(msg.amount).toLocaleString('en-IN')} on listing #${msg.listing_id}`, 'info');
@@ -445,17 +457,53 @@ async function loadNotifications() {
 }
 
 // ── Hero Ticker ───────────────────────────────────────────────────────────────
-function initHeroTicker() {
+async function initHeroTicker() {
+  await _loadTicker();
+}
+
+async function _loadTicker() {
   const track = document.getElementById('ticker-track');
   if (!track) return;
-  const items = [
-    '🏠 Swaghat Layout G+2 House — ₹1.62Cr — Canara Bank — North Bengaluru',
-    '🛵 Scooty (Petrol) — ₹48,000 — ICICI Bank — Hebbal Yard',
-    '🚗 SUV/MUV Diesel — ₹7.8L — Bank of Baroda — Yelahanka',
-    '🏢 3BHK Flat — ₹1.15Cr — SBI — Whitefield',
-    '🚛 Truck/Lorry — ₹9.5L — Union Bank — South Yard',
-    '📢 New listings added regularly — Subscribe for instant alerts!',
-  ];
-  const html = [...items, ...items].map(i => `<span>${i}</span>`).join('');
-  track.innerHTML = html;
+
+  let items = [];
+  try {
+    items = await fetch('/api/listings/ticker').then(r => r.json());
+  } catch {}
+
+  // Fallback static items if API not ready
+  if (!items.length) {
+    items = [
+      { title: 'Swaghat Layout G+2 House', bank_name: 'Canara Bank', area: 'Vidyaranyapura', base_price: 16200000, auction_date: '02 Jan 2027', asset_group: 'residential' },
+      { title: 'Scooty (Petrol)', bank_name: 'ICICI Bank', area: 'Hebbal', base_price: 48000, auction_date: '24 Dec 2026', asset_group: '2_wheeler' },
+      { title: 'Agricultural Land', bank_name: 'SBI', area: 'Devanahalli', base_price: 4200000, auction_date: '20 Jan 2027', asset_group: 'land' },
+    ];
+  }
+
+  _renderTicker(track, items);
+}
+
+function _renderTicker(track, items) {
+  const icons = {
+    residential: '🏠', commercial_land: '🏢', land: '🌾',
+    '2_wheeler': '🛵', '4_wheeler': '🚗', commercial_heavy: '🚛', other_assets: '🏷️',
+  };
+  const fmt = n => Number(n || 0).toLocaleString('en-IN');
+
+  const html = items.map(l => {
+    const icon = icons[l.asset_group] || '🏷️';
+    const price = l.base_price ? `₹${fmt(l.base_price)}` : '';
+    const date = l.auction_date ? `📅 ${l.auction_date}` : '';
+    const area = l.public_area || l.area || '';
+    return `<span>${icon} <strong>${l.title}</strong> ${price ? '· ' + price : ''} · ${l.bank_name} · ${area} ${date}</span>`;
+  }).join('');
+
+  // Duplicate for seamless loop
+  track.innerHTML = html + html;
+}
+
+// Listen for WebSocket ticker_update and refresh
+export function onTickerUpdate(msg) {
+  const track = document.getElementById('ticker-track');
+  if (!track || !msg.items?.length) return;
+  _renderTicker(track, msg.items);
 }

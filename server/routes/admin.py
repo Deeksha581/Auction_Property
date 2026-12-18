@@ -226,3 +226,19 @@ def get_audit_logs(limit: int = 100, _admin=Depends(require_admin)):
             "SELECT * FROM audit_logs ORDER BY id DESC LIMIT ?", (limit,)
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+# ── Foreclosure Sync Trigger ──────────────────────────────────────────────────
+
+@router.post("/sync-foreclosure")
+def trigger_foreclosure_sync(
+    dry_run: bool = False,
+    _admin=Depends(require_admin),
+):
+    """
+    Manually trigger a foreclosure portal sync.
+    Pass ?dry_run=true to test without writing to DB.
+    """
+    from server.workers.foreclosure_sync import run_sync
+    result = run_sync(dry_run=dry_run)
+    return result

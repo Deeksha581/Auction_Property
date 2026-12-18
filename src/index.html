@@ -92,13 +92,14 @@
         </button>
       </div>
 
-      <!-- Zone Filter (N/E/S/W compass) -->
+      <!-- Zone Filter (5 custom Bengaluru zones) -->
       <div class="zone-compass">
         <button class="zone-btn" data-zone="">All Zones</button>
-        <button class="zone-btn" data-zone="NORTH">🧭 North</button>
-        <button class="zone-btn" data-zone="EAST">🧭 East</button>
-        <button class="zone-btn" data-zone="SOUTH">🧭 South</button>
-        <button class="zone-btn" data-zone="WEST">🧭 West</button>
+        <button class="zone-btn" data-zone="ZONE1_MG_ROAD"    style="--zone-color:#2ecc71">🟢 MG Road</button>
+        <button class="zone-btn" data-zone="ZONE2_ELECTRONIC_CITY" style="--zone-color:#e67e22">🟠 Electronic City</button>
+        <button class="zone-btn" data-zone="ZONE3_SARJAPUR"   style="--zone-color:#9b59b6">🟣 Sarjapur Road</button>
+        <button class="zone-btn" data-zone="ZONE4_WHITEFIELD" style="--zone-color:#00bcd4">🔵 Whitefield</button>
+        <button class="zone-btn" data-zone="ZONE5_DEVANAHALLI" style="--zone-color:#34495e">⚫ Devanahalli</button>
       </div>
     </div>
   </div>
@@ -133,10 +134,11 @@
           <label>Zone</label>
           <select id="filter-zone">
             <option value="">All Zones</option>
-            <option value="NORTH">North Bengaluru</option>
-            <option value="EAST">East Bengaluru</option>
-            <option value="SOUTH">South Bengaluru</option>
-            <option value="WEST">West Bengaluru</option>
+            <option value="ZONE1_MG_ROAD">🟢 Zone 1 — MG Road (CBD)</option>
+            <option value="ZONE2_ELECTRONIC_CITY">🟠 Zone 2 — Electronic City</option>
+            <option value="ZONE3_SARJAPUR">🟣 Zone 3 — Sarjapur Road</option>
+            <option value="ZONE4_WHITEFIELD">🔵 Zone 4 — Whitefield</option>
+            <option value="ZONE5_DEVANAHALLI">⚫ Zone 5 — Devanahalli Airport</option>
           </select>
         </div>
         <div class="filter-group">

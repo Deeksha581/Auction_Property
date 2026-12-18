@@ -6,14 +6,24 @@ import { api } from './api.js';
 import { toast, openModal, closeModal } from './app.js';
 
 // ── Taxonomy ──────────────────────────────────────────────────────────────────
+const ZONE_META = {
+  'ZONE1_MG_ROAD':           { label: 'Zone 1 — MG Road',       color: '#2ecc71', short: 'MG Road' },
+  'ZONE2_ELECTRONIC_CITY':   { label: 'Zone 2 — Electronic City', color: '#e67e22', short: 'E-City' },
+  'ZONE3_SARJAPUR':          { label: 'Zone 3 — Sarjapur Rd',    color: '#9b59b6', short: 'Sarjapur' },
+  'ZONE4_WHITEFIELD':        { label: 'Zone 4 — Whitefield',     color: '#00bcd4', short: 'Whitefield' },
+  'ZONE5_DEVANAHALLI':       { label: 'Zone 5 — Devanahalli',    color: '#34495e', short: 'Devanahalli' },
+};
+
 const ASSET_GROUP_LABEL = {
   '2_wheeler':        '2-Wheeler',
   '4_wheeler':        'Car / 4-Wheeler',
   'commercial_heavy': 'Commercial Vehicle',
   'residential':      'Residential Property',
   'commercial_land':  'Commercial / Land',
+  'land':             'Land',
   'other_assets':     'Other Assets',
 };
+
 const ITEM_KIND_LABEL = {
   scooty:             'Scooter / Scooty',
   commuter_bike:      'Commuter Bike',
@@ -32,15 +42,24 @@ const ITEM_KIND_LABEL = {
   construction:       'Construction Vehicle',
   flat_apartment:     'Flat / Apartment',
   individual_house:   'Individual House / Villa',
-  residential_plot:   'Residential Plot',
+  residential_plot:   'Residential Plot / Site',
   farmhouse:          'Farmhouse',
+  row_house:          'Row House',
   office_space:       'Office Space',
   retail_shop:        'Retail Shop / Showroom',
   commercial_building:'Commercial Building',
   industrial_plot:    'Industrial Plot / Shed',
-  agri_land:          'Agricultural Land',
+  warehouse:          'Warehouse / Godown',
+  // ── NEW land categories ───────────────────────────────────────
+  agricultural_land:  'Agricultural Land 🌾',
+  industrial_land:    'Industrial Land 🏭',
+  land_for_lease:     'Land for Lease 📋',
+  vacant_land:        'Vacant Land / Fields 🌿',
+  layout_plot:        'Layout Plot / BDA Site',
+  converted_land:     'DC Converted Land',
   plant_machinery:    'Plant & Machinery',
   gold_valuables:     'Gold / Valuables',
+  equipment:          'Equipment / Tools',
 };
 const STATUS_CLASS = {
   'Live Bidding':     'live',
@@ -86,6 +105,7 @@ function buildFilterDropdowns() {
     'commercial_heavy': { label: 'Commercial Vehicles', move: 'moveable' },
     'residential': { label: 'Residential Properties', move: 'non_moveable' },
     'commercial_land': { label: 'Commercial / Land', move: 'non_moveable' },
+    'land': { label: 'Land (Agri / Industrial / Lease)', move: 'non_moveable' },
     'other_assets': { label: 'Other Assets', move: '' },
   };
 
@@ -103,9 +123,10 @@ function buildFilterDropdowns() {
     '2_wheeler': ['scooty','commuter_bike','sport_cruiser','electric_2w'],
     '4_wheeler': ['hatchback','sedan','suv_muv','luxury_car','fleet_taxi','electric_car'],
     'commercial_heavy': ['delivery_van','pickup_lcv','lorry_truck','bus','construction'],
-    'residential': ['flat_apartment','individual_house','residential_plot','farmhouse'],
-    'commercial_land': ['office_space','retail_shop','commercial_building','industrial_plot','agri_land'],
-    'other_assets': ['plant_machinery','gold_valuables'],
+    'residential': ['flat_apartment','individual_house','residential_plot','farmhouse','row_house'],
+    'commercial_land': ['office_space','retail_shop','commercial_building','industrial_plot','warehouse'],
+    'land': ['agricultural_land','industrial_land','land_for_lease','vacant_land','layout_plot','converted_land'],
+    'other_assets': ['plant_machinery','gold_valuables','equipment'],
   };
 
   function updateItemKinds() {
@@ -126,19 +147,20 @@ function bindFilterEvents() {
   document.getElementById('filter-search')?.addEventListener('input', debounce(applyFilters, 350));
   document.getElementById('filter-watchlist-only')?.addEventListener('change', applyFilters);
 
-  // Zone buttons in hero
+  // Zone buttons in hero — use zone_key
   document.querySelectorAll('.zone-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.zone-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      document.getElementById('filter-zone').value = btn.dataset.zone || '';
+      const zoneEl = document.getElementById('filter-zone');
+      if (zoneEl) zoneEl.value = btn.dataset.zone || '';
       applyFilters();
     });
   });
 }
 
 async function applyFilters() {
-  const zone        = document.getElementById('filter-zone')?.value || '';
+  const zoneKey     = document.getElementById('filter-zone')?.value || '';
   const area        = document.getElementById('filter-area')?.value?.trim() || '';
   const moveType    = document.getElementById('filter-move-type')?.value || '';
   const assetGroup  = document.getElementById('filter-asset-group')?.value || '';
@@ -147,9 +169,13 @@ async function applyFilters() {
   const maxPrice    = parseInt(document.getElementById('filter-max-price')?.value) || 0;
   const watchOnly   = document.getElementById('filter-watchlist-only')?.checked;
 
-  activeFilters = { zone, public_area: area, move_type: moveType, asset_group: assetGroup, item_kind: itemKind };
-
-  // Remove empty keys
+  activeFilters = {
+    zone_key: zoneKey,
+    public_area: area,
+    move_type: moveType,
+    asset_group: assetGroup,
+    item_kind: itemKind,
+  };
   Object.keys(activeFilters).forEach(k => { if (!activeFilters[k]) delete activeFilters[k]; });
 
   try {
@@ -277,7 +303,9 @@ function renderCard(l) {
       <button class="watchlist-btn ${isWatched ? 'saved' : ''}" data-id="${l.id}" title="Save to watchlist">
         ${isWatched ? '⭐' : '☆'}
       </button>
-      <span class="zone-pill">${l.zone}</span>
+      <span class="zone-pill" style="background:${(ZONE_META[l.zone_key]?.color) || 'var(--brand-blue)'}">
+        ${ZONE_META[l.zone_key]?.short || l.zone}
+      </span>
     </div>
     <div class="card-body">
       <div class="card-tags">

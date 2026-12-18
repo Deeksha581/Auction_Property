@@ -92,6 +92,10 @@ def init_db():
                 img1 TEXT DEFAULT '',
                 img2 TEXT DEFAULT '',
                 video TEXT DEFAULT '',
+                zone_key TEXT DEFAULT '',
+                synced_from TEXT DEFAULT '',
+                sold_at TEXT,
+                reminder_sent INTEGER DEFAULT 0,
                 created_at TEXT NOT NULL
             )
             """
@@ -283,6 +287,12 @@ def init_db():
         _safe_add_column(conn, "users", "legal_check_summary", "TEXT DEFAULT ''")
         _safe_add_column(conn, "bids", "dispute_reason", "TEXT DEFAULT ''")
         _safe_add_column(conn, "payments", "listing_id", "INTEGER")
+        # Zone & foreclosure sync columns
+        _safe_add_column(conn, "listings", "zone_key", "TEXT DEFAULT ''")
+        _safe_add_column(conn, "listings", "synced_from", "TEXT DEFAULT ''")
+        _safe_add_column(conn, "listings", "sold_at", "TEXT")
+        _safe_add_column(conn, "listings", "reminder_sent", "INTEGER DEFAULT 0")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_listings_zone_key ON listings(zone_key);")
 
 
 def _safe_add_column(conn, table: str, column: str, col_def: str):

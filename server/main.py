@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from server.config import settings
 from server.db import get_conn, init_db
 from server.routes import auth_kyc, bids, listings, subscriptions, enquiries, payments, watchlist, admin, notifications
+from server.routes.listings import zones_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -35,6 +36,7 @@ if SRC_DIR.exists():
 # API Routers
 app.include_router(auth_kyc.router)
 app.include_router(listings.router)
+app.include_router(zones_router)
 app.include_router(subscriptions.router)
 app.include_router(bids.router)
 app.include_router(enquiries.router)
@@ -85,6 +87,24 @@ ws_manager = ConnectionManager()
 @app.on_event("startup")
 def on_startup():
     init_db()
+    # Start background foreclosure sync scheduler
+    import threading
+    from server.workers.foreclosure_sync import run_sync
+
+    def _scheduler():
+        import time
+        interval = settings.FORECLOSURE_SYNC_INTERVAL_MINUTES * 60
+        while True:
+            try:
+                run_sync(dry_run=False, ws_broadcast_fn=ws_manager.broadcast)
+            except Exception as e:
+                import logging
+                logging.getLogger("foreclosure_sync").error(f"Scheduled sync error: {e}")
+            time.sleep(interval)
+
+    if settings.FORECLOSURE_LOGIN_URL:
+        t = threading.Thread(target=_scheduler, daemon=True)
+        t.start()
 
 
 # ── Health & Stats ────────────────────────────────────────────────────────────
