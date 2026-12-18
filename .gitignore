@@ -1,0 +1,53 @@
+# ── Python ────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# ── Virtual environment ───────────────────────────────────────────
+.venv/
+venv/
+env/
+
+# ── Secrets — NEVER commit these ─────────────────────────────────
+.env
+
+# ── Database files ────────────────────────────────────────────────
+# Keep data/ folder tracked but ignore the live DB and WAL files
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/backups/
+auction.db
+auction_v2.db
+*.db-shm
+*.db-wal
+
+# ── Uploaded user files ───────────────────────────────────────────
+uploads/kyc/*
+uploads/documents/*
+uploads/receipts/*
+uploads/field_visits/*
+# Keep the folders themselves (via .gitkeep)
+!uploads/kyc/.gitkeep
+!uploads/documents/.gitkeep
+!uploads/receipts/.gitkeep
+!uploads/field_visits/.gitkeep
+
+# ── Logs ──────────────────────────────────────────────────────────
+logs/*.log
+logs/*.txt
+
+# ── IDE ───────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.iml
+
+# ── OS ────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
