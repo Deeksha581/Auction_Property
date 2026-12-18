@@ -1,33 +1,23 @@
 """
-Foreclosure Portal Sync Worker
-================================
-Logs into the foreclosure website using credentials from .env,
-scrapes new/updated Bengaluru listings, upserts them into our DB,
-and broadcasts ticker_update over WebSocket.
+ForeclosureIndia.com — Real Sync Worker for BidBengaluru
+=========================================================
+Logs into https://foreclosureindia.com, scrapes all Bengaluru bank
+auction listings (properties, vehicles, land), upserts into our DB,
+and broadcasts live updates over WebSocket.
 
-SETUP (in .env):
-  FORECLOSURE_LOGIN_URL=https://your-foreclosure-site.com/login
+SETUP (.env):
+  FORECLOSURE_LOGIN_URL=https://foreclosureindia.com/login
   FORECLOSURE_EMAIL=your@email.com
   FORECLOSURE_PASSWORD=yourpassword
   FORECLOSURE_SYNC_INTERVAL_MINUTES=60
 
-HOW IT WORKS:
-  1. Logs in with httpx session (cookie-based) or Playwright (JS-heavy sites)
-  2. Fetches the listings/search page filtered for Bengaluru
-  3. Normalises each listing into BidBengaluru's schema
-  4. Upserts by notice_code — only saves new or changed listings
-  5. Marks sold/expired listings automatically
-  6. Broadcasts WebSocket event so ticker updates live
-
-TO RUN MANUALLY:
+RUN MANUALLY:
   python -m server.workers.foreclosure_sync
-
-TO RUN ONCE (dry-run, no DB writes):
   python -m server.workers.foreclosure_sync --dry-run
 
-REPLACE WITH REAL SCRAPER:
-  See _fetch_listings_httpx() and _parse_listing_row() below.
-  When you give the site URL, uncomment and adapt those functions.
+INSTALL PLAYWRIGHT (first time only):
+  pip install playwright
+  playwright install chromium
 """
 
 import argparse
@@ -56,39 +46,43 @@ logging.basicConfig(
 )
 logger = logging.getLogger("foreclosure_sync")
 
+# ── URLs ──────────────────────────────────────────────────────────────────────
+BASE_URL         = "https://foreclosureindia.com"
+LOGIN_URL        = "https://foreclosureindia.com/login"
+BENGALURU_URL    = "https://foreclosureindia.com/bank-auctions/bengaluru"
+VEHICLE_URL      = "https://foreclosureindia.com/vehicle-auctions/bengaluru"
+MAX_PAGES        = 15   # max listing pages to scrape per run
+
 
 # ── Main sync entry ───────────────────────────────────────────────────────────
 
 def run_sync(dry_run: bool = False, ws_broadcast_fn=None):
     """
-    Main sync function. Called by the scheduled worker or admin trigger.
+    Main sync function. Called by the scheduled worker or admin trigger endpoint.
     ws_broadcast_fn: optional async callable(dict) for WebSocket broadcast.
     """
+    email    = settings.FORECLOSURE_EMAIL
+    password = settings.FORECLOSURE_PASSWORD
+
     if not settings.FORECLOSURE_LOGIN_URL:
         logger.warning("FORECLOSURE_LOGIN_URL not set — sync skipped. Add to .env.")
         return {"status": "skipped", "reason": "FORECLOSURE_LOGIN_URL not configured"}
 
-    if not settings.FORECLOSURE_EMAIL or not settings.FORECLOSURE_PASSWORD:
+    if not email or not password:
         logger.warning("FORECLOSURE_EMAIL / FORECLOSURE_PASSWORD not set — sync skipped.")
         return {"status": "skipped", "reason": "Credentials not configured"}
 
-    logger.info(f"Starting foreclosure sync (dry_run={dry_run})")
+    logger.info(f"Starting ForeclosureIndia sync for Bengaluru (dry_run={dry_run})")
     start = time.time()
 
     try:
-        raw_listings = _fetch_listings(
-            settings.FORECLOSURE_LOGIN_URL,
-            settings.FORECLOSURE_EMAIL,
-            settings.FORECLOSURE_PASSWORD,
-        )
-        logger.info(f"Fetched {len(raw_listings)} raw listings from portal")
+        raw_listings = _scrape_bengaluru(email, password)
+        logger.info(f"Scraped {len(raw_listings)} raw listings from ForeclosureIndia")
     except Exception as e:
-        logger.error(f"Fetch failed: {e}")
+        logger.error(f"Scrape failed: {e}", exc_info=True)
         return {"status": "error", "reason": str(e)}
 
-    new_count = 0
-    updated_count = 0
-    sold_count = 0
+    new_count = updated_count = sold_count = 0
     ticker_items = []
 
     for raw in raw_listings:
@@ -96,9 +90,7 @@ def run_sync(dry_run: bool = False, ws_broadcast_fn=None):
             normalized = _normalize(raw)
             if not normalized:
                 continue
-
             result = _upsert_listing(normalized, dry_run)
-
             if result == "new":
                 new_count += 1
                 ticker_items.append(normalized)
@@ -117,220 +109,346 @@ def run_sync(dry_run: bool = False, ws_broadcast_fn=None):
         "new": new_count,
         "updated": updated_count,
         "sold_marked": sold_count,
-        "total_fetched": len(raw_listings),
+        "total_scraped": len(raw_listings),
         "elapsed_seconds": elapsed,
     }
     logger.info(f"Sync complete: {summary}")
 
-    # Audit log entry
     if not dry_run:
         _write_audit(summary)
 
-    # WebSocket broadcast for ticker
+    # Broadcast to WebSocket ticker
     if ticker_items and ws_broadcast_fn:
         try:
             import asyncio
-            import threading
-            # We are in a daemon thread — schedule on the running event loop safely
-            try:
-                loop = asyncio.get_event_loop()
-            except RuntimeError:
-                loop = None
-
             payload = {
                 "type": "ticker_update",
                 "new": new_count,
                 "updated": updated_count,
                 "items": [_to_ticker(t) for t in ticker_items[:10]],
             }
-
-            if loop and loop.is_running():
-                asyncio.run_coroutine_threadsafe(ws_broadcast_fn(payload), loop)
-            else:
-                logger.info("WS broadcast skipped — no running event loop in this thread")
+            try:
+                loop = asyncio.get_event_loop()
+                if loop.is_running():
+                    asyncio.run_coroutine_threadsafe(ws_broadcast_fn(payload), loop)
+            except Exception:
+                pass
         except Exception as e:
             logger.warning(f"WS broadcast failed: {e}")
 
     return summary
 
 
-# ── Fetch listings from foreclosure portal ────────────────────────────────────
+# ── Real Playwright Scraper ───────────────────────────────────────────────────
 
-def _fetch_listings(login_url: str, email: str, password: str) -> list:
+def _scrape_bengaluru(email: str, password: str) -> list:
     """
-    Logs in and fetches listings.
+    Uses Playwright (headless Chromium) to:
+      1. Login to foreclosureindia.com with email + password
+      2. Navigate to Bengaluru property + vehicle auction pages
+      3. Paginate and extract all listing rows
+      4. Return list of raw listing dicts
+    """
+    try:
+        from playwright.sync_api import sync_playwright, TimeoutError as PWTimeout
+    except ImportError:
+        logger.error(
+            "Playwright not installed. Run:\n"
+            "  pip install playwright\n"
+            "  playwright install chromium"
+        )
+        raise RuntimeError("Playwright not installed — see logs for instructions")
 
-    ══════════════════════════════════════════════════════════════
-    HOW TO REPLACE WITH YOUR REAL FORECLOSURE SITE:
-    ══════════════════════════════════════════════════════════════
+    results = []
 
-    OPTION A — Simple form-based login (most bank/SARFAESI portals):
-    ───────────────────────────────────────────────────────────────
-    import httpx
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True)
+        ctx = browser.new_context(
+            user_agent=(
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/120.0.0.0 Safari/537.36"
+            ),
+            viewport={"width": 1280, "height": 800},
+        )
+        page = ctx.new_page()
 
-    with httpx.Client(follow_redirects=True, timeout=30) as client:
-        # 1. GET the login page (may set CSRF token / cookies)
-        login_page = client.get(login_url)
+        try:
+            # ── Step 1: Login ──────────────────────────────────────────────
+            logger.info(f"Navigating to login: {LOGIN_URL}")
+            page.goto(LOGIN_URL, wait_until="networkidle", timeout=30000)
 
-        # 2. Extract CSRF token if present
-        csrf = re.search(r'csrf[_-]token["\s]+value="([^"]+)"', login_page.text)
-        csrf_token = csrf.group(1) if csrf else ""
+            # Fill email field (try multiple selectors)
+            for sel in ['input[type="email"]', 'input[name="email"]', '#email']:
+                try:
+                    page.fill(sel, email, timeout=4000)
+                    break
+                except PWTimeout:
+                    continue
 
-        # 3. POST credentials
-        resp = client.post(login_url, data={
-            "email": email,
-            "password": password,
-            "_token": csrf_token,   # adjust field names for your site
-        })
+            # Fill password field
+            for sel in ['input[type="password"]', 'input[name="password"]', '#password']:
+                try:
+                    page.fill(sel, password, timeout=4000)
+                    break
+                except PWTimeout:
+                    continue
 
-        # 4. Fetch the Bengaluru listings page
-        listings_url = login_url.replace("/login", "/properties?city=bengaluru")
-        page = client.get(listings_url)
+            # Submit login form
+            for sel in ['button[type="submit"]', 'input[type="submit"]', 'button:has-text("Log in")', 'button:has-text("Login")', 'button:has-text("Sign in")']:
+                try:
+                    page.click(sel, timeout=4000)
+                    break
+                except PWTimeout:
+                    continue
 
-        # 5. Parse and return
-        return _parse_html_listings(page.text)
+            page.wait_for_load_state("networkidle", timeout=15000)
+            logger.info(f"Logged in. Current URL: {page.url}")
 
-    OPTION B — JavaScript-heavy site (use Playwright):
-    ───────────────────────────────────────────────────
-    from playwright.sync_api import sync_playwright
+            # ── Step 2: Scrape property auctions ─────────────────────────
+            results.extend(_scrape_pages(page, BENGALURU_URL, "property"))
 
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        page.goto(login_url)
-        page.fill('input[name="email"]', email)
-        page.fill('input[name="password"]', password)
-        page.click('button[type="submit"]')
-        page.wait_for_load_state("networkidle")
+            # ── Step 3: Scrape vehicle auctions ───────────────────────────
+            results.extend(_scrape_pages(page, VEHICLE_URL, "vehicle"))
 
-        # Navigate to listings
-        page.goto(login_url.replace("/login", "/auctions?city=bengaluru"))
-        page.wait_for_selector(".listing-card", timeout=10000)
+        except Exception as e:
+            logger.error(f"Playwright scrape error: {e}", exc_info=True)
+            raise
+        finally:
+            browser.close()
+
+    return results
+
+
+def _scrape_pages(page, base_url: str, category: str) -> list:
+    """Paginates through listing pages and extracts rows."""
+    from playwright.sync_api import TimeoutError as PWTimeout
+    all_rows = []
+
+    for pg in range(1, MAX_PAGES + 1):
+        url = f"{base_url}?page={pg}" if pg > 1 else base_url
+        logger.info(f"Scraping {category} page {pg}: {url}")
+
+        try:
+            page.goto(url, wait_until="networkidle", timeout=20000)
+        except PWTimeout:
+            logger.warning(f"Timeout loading page {pg} — stopping pagination")
+            break
+
+        # Wait for listing table or cards to appear
+        try:
+            page.wait_for_selector("table tr, .listing-card, .auction-row, [data-listing-id]", timeout=8000)
+        except PWTimeout:
+            logger.info(f"No listings found on page {pg} — end of results")
+            break
+
         html = page.content()
-        browser.close()
-        return _parse_html_listings(html)
+        rows = _parse_html(html, category)
 
-    ══════════════════════════════════════════════════════════════
-    For now returns DEMO data so the ticker and DB upsert work.
-    Replace the return statement below once you provide the URL.
-    ══════════════════════════════════════════════════════════════
+        if not rows:
+            logger.info(f"No rows parsed on page {pg} — stopping")
+            break
+
+        all_rows.extend(rows)
+        logger.info(f"  → {len(rows)} rows on page {pg} (total so far: {len(all_rows)})")
+
+        # Check if there's a next page
+        try:
+            has_next = page.query_selector('a[rel="next"], a:has-text("Next"), .pagination-next')
+            if not has_next:
+                break
+        except Exception:
+            break
+
+        time.sleep(1.5)  # be polite — rate limit
+
+    return all_rows
+
+
+def _parse_html(html: str, category: str) -> list:
     """
-    logger.info(f"Connecting to: {login_url}")
-    logger.info("NOTE: Real scraper stub — returns demo data until site URL is configured.")
-
-    # ── DEMO DATA — replace with real scraped rows ────────────────────────────
-    return [
-        {
-            "notice_code":   "FC-BLR-D001",
-            "bank_name":     "Demo Bank (Foreclosure Import)",
-            "title":         "2 BHK Flat — Whitefield, Bengaluru",
-            "locality":      "Whitefield",
-            "property_type": "flat_apartment",
-            "structure":     "2 BHK · 1,100 Sq. Ft.",
-            "facing":        "East",
-            "base_price":    9500000,
-            "emd_amount":    950000,
-            "auction_date":  "15 Jan 2027",
-            "apply_by":      "13 Jan 2027",
-            "status":        "Live Bidding",
-            "move_type":     "non_moveable",
-            "asset_group":   "residential",
-        },
-        {
-            "notice_code":   "FC-BLR-D002",
-            "bank_name":     "Demo Bank (Foreclosure Import)",
-            "title":         "Agricultural Land — Devanahalli, Bengaluru",
-            "locality":      "Devanahalli Town",
-            "property_type": "agricultural_land",
-            "structure":     "2 Acres · Survey No. 45",
-            "facing":        "North",
-            "base_price":    4200000,
-            "emd_amount":    420000,
-            "auction_date":  "20 Jan 2027",
-            "apply_by":      "18 Jan 2027",
-            "status":        "Upcoming",
-            "move_type":     "non_moveable",
-            "asset_group":   "land",
-        },
-        {
-            "notice_code":   "FC-BLR-D003",
-            "bank_name":     "Demo Bank (Foreclosure Import)",
-            "title":         "Industrial Land / Shed — Electronic City, Bengaluru",
-            "locality":      "Bommasandra",
-            "property_type": "industrial_land",
-            "structure":     "5,000 Sq. Ft. · Industrial Shed",
-            "facing":        "South",
-            "base_price":    18000000,
-            "emd_amount":    1800000,
-            "auction_date":  "25 Jan 2027",
-            "apply_by":      "23 Jan 2027",
-            "status":        "Upcoming",
-            "move_type":     "non_moveable",
-            "asset_group":   "land",
-        },
-    ]
-
-
-def _parse_html_listings(html: str) -> list:
+    Parse ForeclosureIndia listing HTML into raw dicts.
+    The site uses a table: <table> with rows containing:
+      Listing ID | Institution | Property details | City | Auction date | Reserve price | Link
     """
-    Parse HTML from foreclosure portal into raw listing dicts.
-
-    ══════════════════════════════════════════════════════════════
-    HOW TO IMPLEMENT FOR YOUR SITE:
-    ══════════════════════════════════════════════════════════════
-    from bs4 import BeautifulSoup
+    try:
+        from bs4 import BeautifulSoup
+    except ImportError:
+        logger.warning("beautifulsoup4 not installed — pip install beautifulsoup4")
+        return []
 
     soup = BeautifulSoup(html, "html.parser")
     results = []
 
-    for card in soup.select(".property-card"):   # adjust selector for your site
-        results.append({
-            "notice_code":   card.select_one(".notice-ref")?.get_text(strip=True) or "",
-            "bank_name":     card.select_one(".bank-name")?.get_text(strip=True) or "",
-            "title":         card.select_one(".property-title")?.get_text(strip=True) or "",
-            "locality":      card.select_one(".location")?.get_text(strip=True) or "",
-            "base_price":    _parse_price(card.select_one(".reserve-price")?.get_text() or "0"),
-            "emd_amount":    _parse_price(card.select_one(".emd-amount")?.get_text() or "0"),
-            "auction_date":  card.select_one(".auction-date")?.get_text(strip=True) or "",
-            "apply_by":      card.select_one(".apply-by")?.get_text(strip=True) or "",
-            "status":        card.select_one(".status-badge")?.get_text(strip=True) or "Upcoming",
-        })
-    return results
-    ══════════════════════════════════════════════════════════════
-    """
-    return []
+    # ── Try table rows ────────────────────────────────────────────────────────
+    for table in soup.select("table"):
+        rows = table.select("tr")
+        if len(rows) < 2:
+            continue
 
+        for row in rows[1:]:  # skip header
+            cols = row.select("td")
+            if len(cols) < 5:
+                continue
+
+            try:
+                listing_id   = cols[0].get_text(strip=True)
+                institution  = cols[1].get_text(strip=True)
+                prop_details = cols[2].get_text(strip=True)
+                city_text    = cols[3].get_text(strip=True) if len(cols) > 3 else "Bengaluru"
+                auction_date = cols[4].get_text(strip=True) if len(cols) > 4 else ""
+                reserve_txt  = cols[5].get_text(strip=True) if len(cols) > 5 else "0"
+
+                # Skip non-Bengaluru rows
+                if city_text and "bengaluru" not in city_text.lower() and "bangalore" not in city_text.lower():
+                    continue
+
+                # Extract listing link for detail URL
+                link_tag = row.select_one("a[href]")
+                detail_url = ""
+                if link_tag:
+                    href = link_tag.get("href", "")
+                    detail_url = href if href.startswith("http") else BASE_URL + href
+
+                # Infer property type from description
+                desc_lower = prop_details.lower()
+                if any(x in desc_lower for x in ["flat", "apartment"]):
+                    prop_type, asset_group = "flat_apartment", "residential"
+                elif any(x in desc_lower for x in ["house", "bungalow", "villa"]):
+                    prop_type, asset_group = "individual_house", "residential"
+                elif any(x in desc_lower for x in ["plot", "site", "residential plot"]):
+                    prop_type, asset_group = "residential_plot", "residential"
+                elif any(x in desc_lower for x in ["agricultural", "farm", "field", "acre"]):
+                    prop_type, asset_group = "agricultural_land", "land"
+                elif any(x in desc_lower for x in ["industrial", "factory", "shed", "godown", "warehouse"]):
+                    prop_type, asset_group = "industrial_land", "land"
+                elif any(x in desc_lower for x in ["lease", "leasehold"]):
+                    prop_type, asset_group = "land_for_lease", "land"
+                elif any(x in desc_lower for x in ["land and building", "land & building", "vacant land", "open land"]):
+                    prop_type, asset_group = "vacant_land", "land"
+                elif any(x in desc_lower for x in ["commercial", "office", "shop", "showroom", "retail"]):
+                    prop_type, asset_group = "office_space", "commercial_land"
+                elif any(x in desc_lower for x in ["car", "vehicle", "suv", "bike", "two-wheel", "truck", "lorry"]):
+                    if any(x in desc_lower for x in ["bike", "scooter", "two-wheel"]):
+                        prop_type, asset_group = "scooty", "2_wheeler"
+                    elif any(x in desc_lower for x in ["truck", "lorry", "bus", "commercial"]):
+                        prop_type, asset_group = "lorry_truck", "commercial_heavy"
+                    else:
+                        prop_type, asset_group = "sedan", "4_wheeler"
+                else:
+                    prop_type, asset_group = "flat_apartment", "residential"
+
+                # Determine move_type
+                move_type = "moveable" if asset_group in ("2_wheeler", "4_wheeler", "commercial_heavy") else "non_moveable"
+
+                # Parse auction date — format from site: "DD-MM-YYYY"
+                parsed_date = _parse_date(auction_date)
+
+                results.append({
+                    "notice_code":   f"FCI-{listing_id}" if listing_id else "",
+                    "bank_name":     institution,
+                    "title":         prop_details or f"{prop_type.replace('_', ' ').title()} — Bengaluru",
+                    "locality":      city_text,
+                    "property_type": prop_type,
+                    "asset_group":   asset_group,
+                    "move_type":     move_type,
+                    "base_price":    _parse_price(reserve_txt),
+                    "emd_amount":    0,  # not shown in table — set to 10% below
+                    "auction_date":  parsed_date,
+                    "apply_by":      parsed_date,
+                    "status":        "Live Bidding",
+                    "detail_url":    detail_url,
+                    "source":        "foreclosureindia",
+                })
+            except Exception as e:
+                logger.debug(f"Row parse error: {e}")
+                continue
+
+    # ── Try card-based layout ─────────────────────────────────────────────────
+    for card in soup.select(".listing-card, .auction-card, [data-listing-id], .property-card"):
+        try:
+            listing_id  = card.get("data-listing-id") or card.select_one("[data-id]")
+            institution = card.select_one(".bank, .institution, .lender")
+            title_el    = card.select_one(".title, .property-title, h2, h3")
+            price_el    = card.select_one(".price, .reserve-price, .amount")
+            date_el     = card.select_one(".date, .auction-date")
+            city_el     = card.select_one(".city, .location")
+
+            if not title_el:
+                continue
+
+            city_text = city_el.get_text(strip=True) if city_el else "Bengaluru"
+            if city_text and "bengaluru" not in city_text.lower() and "bangalore" not in city_text.lower():
+                continue
+
+            results.append({
+                "notice_code":   f"FCI-CARD-{listing_id}" if listing_id else "",
+                "bank_name":     institution.get_text(strip=True) if institution else "Bank Auction",
+                "title":         title_el.get_text(strip=True),
+                "locality":      city_text,
+                "property_type": "flat_apartment",
+                "asset_group":   "residential",
+                "move_type":     "non_moveable",
+                "base_price":    _parse_price(price_el.get_text() if price_el else "0"),
+                "emd_amount":    0,
+                "auction_date":  _parse_date(date_el.get_text() if date_el else ""),
+                "apply_by":      "",
+                "status":        "Live Bidding",
+                "source":        "foreclosureindia",
+            })
+        except Exception:
+            continue
+
+    return results
+
+
+# ── Price & Date Parsers ──────────────────────────────────────────────────────
 
 def _parse_price(text: str) -> int:
-    """Extract integer price from strings like '₹1,62,00,000' or 'Rs. 95 Lakhs'."""
-    text = text.replace(",", "").replace("₹", "").replace("Rs.", "").strip()
-    # Handle lakhs
-    lakh_match = re.search(r"([\d.]+)\s*[Ll]akh", text)
-    if lakh_match:
-        return int(float(lakh_match.group(1)) * 100000)
-    # Handle crores
-    cr_match = re.search(r"([\d.]+)\s*[Cc]r", text)
-    if cr_match:
-        return int(float(cr_match.group(1)) * 10000000)
+    """Convert Indian price strings to integer rupees."""
+    if not text:
+        return 0
+    text = str(text).replace(",", "").replace("₹", "").replace("Rs.", "").replace("Rs", "").strip()
+    # Crore
+    cr = re.search(r"([\d.]+)\s*[Cc]r(?:ore)?", text)
+    if cr:
+        return int(float(cr.group(1)) * 10_000_000)
+    # Lakh
+    lk = re.search(r"([\d.]+)\s*[Ll]akh?", text)
+    if lk:
+        return int(float(lk.group(1)) * 100_000)
     # Plain number
     num = re.sub(r"[^\d]", "", text)
     return int(num) if num else 0
 
 
+def _parse_date(text: str) -> str:
+    """Convert DD-MM-YYYY or DD/MM/YYYY to 'DD Mon YYYY' format for BidBengaluru."""
+    if not text:
+        return ""
+    text = text.strip()
+    # Try DD-MM-YYYY
+    m = re.match(r"(\d{1,2})[-/](\d{1,2})[-/](\d{4})", text)
+    if m:
+        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+        if 1 <= mo <= 12:
+            return f"{d:02d} {months[mo-1]} {y}"
+    # Already readable
+    return text
+
+
 # ── Normalize raw → BidBengaluru schema ──────────────────────────────────────
 
 def _normalize(raw: dict) -> Optional[dict]:
-    """Map a raw scraped row to BidBengaluru's listings schema."""
     notice_code = (raw.get("notice_code") or "").strip()
-    if not notice_code:
-        # Generate a stable code from title+bank hash if not present
+    if not notice_code or notice_code == "FCI-":
         h = hashlib.md5(f"{raw.get('title','')}{raw.get('bank_name','')}".encode()).hexdigest()[:8]
-        notice_code = f"FC-AUTO-{h.upper()}"
+        notice_code = f"FCI-{h.upper()}"
 
-    locality = (raw.get("locality") or raw.get("area") or "Bengaluru").strip()
-    zone_key = _infer_zone_key(locality)
+    locality = (raw.get("locality") or "Bengaluru").strip()
+    zone_key  = _infer_zone_key(locality) or "ZONE1_MG_ROAD"
 
-    # Map zone_key back to legacy zone field (NORTH/EAST/etc.) for backward compat
     zone_legacy_map = {
         "ZONE1_MG_ROAD":           "CENTRAL",
         "ZONE2_ELECTRONIC_CITY":   "SOUTH",
@@ -340,96 +458,69 @@ def _normalize(raw: dict) -> Optional[dict]:
     }
     zone = zone_legacy_map.get(zone_key, "CENTRAL")
 
-    asset_group = raw.get("asset_group") or _infer_asset_group(raw.get("property_type", ""))
-    item_kind   = raw.get("property_type") or _infer_item_kind(asset_group)
-    move_type   = raw.get("move_type") or ("non_moveable" if asset_group in
-                  ("residential", "commercial_land", "land") else "moveable")
-
-    structure  = raw.get("structure") or ""
-    facing     = raw.get("facing") or ""
-    specs = f"{structure} · {facing} Facing".strip(" ·") if structure else facing
-
     base_price = int(raw.get("base_price") or 0)
-    emd_amount = int(raw.get("emd_amount") or max(1, int(base_price * 0.1)))
     if base_price <= 0:
         return None
+
+    emd = int(raw.get("emd_amount") or max(1000, int(base_price * 0.10)))
+    asset_group  = raw.get("asset_group") or "residential"
+    item_kind    = raw.get("property_type") or "flat_apartment"
+    move_type    = raw.get("move_type") or "non_moveable"
+
+    auction_date = raw.get("auction_date") or ""
+    apply_by     = raw.get("apply_by") or auction_date
+    title        = (raw.get("title") or locality).strip()
+
+    # Build a readable spec summary
+    asset_labels = {
+        "flat_apartment": "Flat / Apartment", "individual_house": "Individual House",
+        "residential_plot": "Residential Plot", "agricultural_land": "Agricultural Land",
+        "industrial_land": "Industrial Land", "land_for_lease": "Land for Lease",
+        "vacant_land": "Vacant Land / Fields", "office_space": "Office Space",
+        "retail_shop": "Retail Shop", "scooty": "Scooter / Scooty",
+        "sedan": "Car / Sedan", "suv_muv": "SUV / MUV", "lorry_truck": "Truck / Lorry",
+    }
+    specs = f"{asset_labels.get(item_kind, item_kind.replace('_', ' ').title())} · Bengaluru · Bank Auction"
 
     return {
         "notice_code":       notice_code,
         "bank_name":         (raw.get("bank_name") or "Bank Auction").strip(),
-        "authorized_officer": raw.get("authorized_officer") or "",
-        "title":             (raw.get("title") or locality).strip(),
+        "authorized_officer":"",
+        "title":             title,
         "zone":              zone,
         "zone_key":          zone_key,
         "public_area":       locality,
-        "exact_address":     raw.get("exact_address") or locality,
-        "latitude":          raw.get("latitude"),
-        "longitude":         raw.get("longitude"),
-        "pincode":           raw.get("pincode") or "",
+        "exact_address":     locality + ", Bengaluru",
+        "latitude":          None,
+        "longitude":         None,
+        "pincode":           "",
         "move_type":         move_type,
         "asset_group":       asset_group,
         "item_kind":         item_kind,
-        "power_type":        raw.get("power_type") or "na",
-        "fuel_type":         raw.get("fuel_type") or "na",
-        "specs_summary":     specs or f"{asset_group.replace('_',' ').title()} · Bengaluru",
-        "possession_type":   raw.get("possession_type") or "Physical",
-        "encumbrance_notes": raw.get("encumbrance_notes") or "",
-        "tax_dues_status":   raw.get("tax_dues_status") or "",
-        "eauction_provider": raw.get("eauction_provider") or "Foreclosure Portal",
+        "power_type":        "na",
+        "fuel_type":         "na",
+        "specs_summary":     specs,
+        "possession_type":   "Physical",
+        "encumbrance_notes": "SARFAESI auction — verify encumbrance before bidding",
+        "tax_dues_status":   "Verify BBMP / utility dues independently",
+        "eauction_provider": "ForeclosureIndia",
         "base_price":        base_price,
-        "emd_amount":        emd_amount,
-        "min_increment":     int(raw.get("min_increment") or max(5000, int(base_price * 0.005))),
-        "apply_by":          raw.get("apply_by") or raw.get("auction_date") or "",
-        "auction_date":      raw.get("auction_date") or "",
-        "closing_at":        raw.get("closing_at"),
-        "status":            raw.get("status") or "Upcoming",
-        "img1":              raw.get("img1") or "",
-        "img2":              raw.get("img2") or "",
-        "video":             raw.get("video") or "",
-        "synced_from":       "foreclosure_portal",
+        "emd_amount":        emd,
+        "min_increment":     max(5000, int(base_price * 0.005)),
+        "apply_by":          apply_by,
+        "auction_date":      auction_date,
+        "closing_at":        None,
+        "status":            raw.get("status") or "Live Bidding",
+        "img1":              "",
+        "img2":              "",
+        "video":             "",
+        "synced_from":       "foreclosureindia.com",
     }
 
 
-def _infer_asset_group(property_type: str) -> str:
-    pt = property_type.lower()
-    if pt in ("agricultural_land", "industrial_land", "land_for_lease",
-              "vacant_land", "layout_plot", "converted_land", "fields"):
-        return "land"
-    if pt in ("flat_apartment", "individual_house", "residential_plot",
-              "farmhouse", "row_house"):
-        return "residential"
-    if pt in ("office_space", "retail_shop", "commercial_building",
-              "industrial_plot", "warehouse"):
-        return "commercial_land"
-    if pt in ("scooty", "commuter_bike", "sport_cruiser", "electric_2w"):
-        return "2_wheeler"
-    if pt in ("hatchback", "sedan", "suv_muv", "luxury_car", "electric_car"):
-        return "4_wheeler"
-    if pt in ("lorry_truck", "bus", "delivery_van", "construction"):
-        return "commercial_heavy"
-    return "residential"
-
-
-def _infer_item_kind(asset_group: str) -> str:
-    defaults = {
-        "residential":      "flat_apartment",
-        "commercial_land":  "office_space",
-        "land":             "agricultural_land",
-        "2_wheeler":        "scooty",
-        "4_wheeler":        "sedan",
-        "commercial_heavy": "lorry_truck",
-        "other_assets":     "plant_machinery",
-    }
-    return defaults.get(asset_group, "flat_apartment")
-
-
-# ── DB upsert ─────────────────────────────────────────────────────────────────
+# ── DB Upsert ─────────────────────────────────────────────────────────────────
 
 def _upsert_listing(data: dict, dry_run: bool) -> str:
-    """
-    Insert new listing or update changed fields.
-    Returns: 'new' | 'updated' | 'unchanged' | 'sold'
-    """
     now = datetime.now(timezone.utc).isoformat()
     nc = data["notice_code"]
 
@@ -438,7 +529,6 @@ def _upsert_listing(data: dict, dry_run: bool) -> str:
             "SELECT * FROM listings WHERE notice_code = ?", (nc,)
         ).fetchone()
 
-        # Check if status changed to Sold on the portal
         if data["status"] in ("Sold", "Closed", "Awarded"):
             if existing:
                 if not dry_run:
@@ -455,10 +545,12 @@ def _upsert_listing(data: dict, dry_run: bool) -> str:
                     """
                     INSERT INTO listings (
                         notice_code, bank_name, authorized_officer, title,
-                        zone, zone_key, public_area, exact_address, latitude, longitude, pincode,
+                        zone, zone_key, public_area, exact_address,
+                        latitude, longitude, pincode,
                         move_type, asset_group, item_kind, power_type, fuel_type,
-                        specs_summary, possession_type, encumbrance_notes, tax_dues_status,
-                        eauction_provider, base_price, emd_amount, min_increment, highest_bid,
+                        specs_summary, possession_type, encumbrance_notes,
+                        tax_dues_status, eauction_provider,
+                        base_price, emd_amount, min_increment, highest_bid,
                         apply_by, auction_date, closing_at, status,
                         img1, img2, video, synced_from, created_at
                     ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
@@ -470,22 +562,20 @@ def _upsert_listing(data: dict, dry_run: bool) -> str:
                         data["move_type"], data["asset_group"], data["item_kind"],
                         data["power_type"], data["fuel_type"], data["specs_summary"],
                         data["possession_type"], data["encumbrance_notes"], data["tax_dues_status"],
-                        data["eauction_provider"], data["base_price"], data["emd_amount"],
-                        data["min_increment"], data["base_price"],
+                        data["eauction_provider"],
+                        data["base_price"], data["emd_amount"], data["min_increment"], data["base_price"],
                         data["apply_by"], data["auction_date"], data["closing_at"], data["status"],
                         data["img1"], data["img2"], data["video"], data["synced_from"], now,
                     ),
                 )
-            logger.info(f"NEW listing: {nc} — {data['title']}")
+            logger.info(f"NEW: {nc} — {data['title'][:60]}")
             return "new"
 
-        # Check for meaningful changes
         ex = dict(existing)
         changed = any([
             str(ex.get("base_price")) != str(data["base_price"]),
             ex.get("status") != data["status"],
             ex.get("auction_date") != data["auction_date"],
-            ex.get("emd_amount") != data["emd_amount"],
         ])
 
         if changed:
@@ -493,34 +583,30 @@ def _upsert_listing(data: dict, dry_run: bool) -> str:
                 conn.execute(
                     """
                     UPDATE listings
-                    SET base_price=?, emd_amount=?, status=?, auction_date=?,
-                        apply_by=?, closing_at=?, synced_from=?
+                    SET base_price=?, status=?, auction_date=?,
+                        apply_by=?, synced_from=?
                     WHERE notice_code=?
                     """,
-                    (
-                        data["base_price"], data["emd_amount"], data["status"],
-                        data["auction_date"], data["apply_by"], data["closing_at"],
-                        data["synced_from"], nc,
-                    ),
+                    (data["base_price"], data["status"], data["auction_date"],
+                     data["apply_by"], data["synced_from"], nc),
                 )
-            logger.info(f"UPDATED: {nc} — price/status/date changed")
+            logger.info(f"UPDATED: {nc}")
             return "updated"
 
         return "unchanged"
 
 
 def _to_ticker(data: dict) -> dict:
-    """Format a listing for the WebSocket ticker broadcast."""
     return {
-        "notice_code": data["notice_code"],
-        "title":       data["title"],
-        "bank":        data["bank_name"],
-        "area":        data["public_area"],
-        "price":       data["base_price"],
-        "auction_date":data["auction_date"],
-        "status":      data["status"],
-        "asset_group": data["asset_group"],
-        "zone_key":    data["zone_key"],
+        "notice_code":  data["notice_code"],
+        "title":        data["title"],
+        "bank":         data["bank_name"],
+        "area":         data["public_area"],
+        "price":        data["base_price"],
+        "auction_date": data["auction_date"],
+        "status":       data["status"],
+        "asset_group":  data["asset_group"],
+        "zone_key":     data["zone_key"],
     }
 
 
@@ -529,7 +615,8 @@ def _write_audit(summary: dict):
     with get_conn() as conn:
         conn.execute(
             """
-            INSERT INTO audit_logs (actor_mobile, action, entity_type, entity_id, details, ip_address, created_at)
+            INSERT INTO audit_logs
+                (actor_mobile, action, entity_type, entity_id, details, ip_address, created_at)
             VALUES ('system', 'foreclosure_sync', 'sync', '', ?, '', ?)
             """,
             (json.dumps(summary), now),
@@ -539,7 +626,7 @@ def _write_audit(summary: dict):
 # ── CLI entrypoint ────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="BidBengaluru Foreclosure Sync")
+    parser = argparse.ArgumentParser(description="BidBengaluru — ForeclosureIndia Sync")
     parser.add_argument("--dry-run", action="store_true", help="Run without writing to DB")
     args = parser.parse_args()
     result = run_sync(dry_run=args.dry_run)
