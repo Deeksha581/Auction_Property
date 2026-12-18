@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Console — BidBengaluru</title>
+  <link rel="stylesheet" href="/static/css/admin.css">
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<div class="admin-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      Bid<span>Bengaluru</span>
+      <span class="admin-badge">Admin Console</span>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Overview</div>
+      <a href="#" class="active" data-panel="dashboard"><span class="nav-icon">📊</span> Dashboard</a>
+
+      <div class="sidebar-section">KYC & Users</div>
+      <a href="#" data-panel="kyc-queue"><span class="nav-icon">🔍</span> KYC Review Queue</a>
+      <a href="#" data-panel="users"><span class="nav-icon">👥</span> All Users</a>
+
+      <div class="sidebar-section">Listings</div>
+      <a href="#" data-panel="listings"><span class="nav-icon">🏷️</span> Manage Listings</a>
+      <a href="#" data-panel="add-listing"><span class="nav-icon">➕</span> Add Listing</a>
+
+      <div class="sidebar-section">CRM</div>
+      <a href="#" data-panel="enquiries"><span class="nav-icon">📩</span> Enquiries / Leads</a>
+      <a href="#" data-panel="visits"><span class="nav-icon">🏠</span> Site Visits</a>
+
+      <div class="sidebar-section">Finance</div>
+      <a href="#" data-panel="payments"><span class="nav-icon">💳</span> Payments</a>
+
+      <div class="sidebar-section">System</div>
+      <a href="#" data-panel="audit-logs"><span class="nav-icon">📋</span> Audit Logs</a>
+      <a href="/" target="_blank"><span class="nav-icon">🌐</span> View Site</a>
+    </nav>
+    <div class="sidebar-footer">
+      <div id="admin-id-display">Not authenticated</div>
+      <div class="mt-1"><input type="password" id="admin-key-input" placeholder="Admin key" style="font-size:11px;padding:4px 8px;width:100%;border-radius:4px;border:1px solid #334;background:#1a2a4a;color:white;"></div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    <div class="topbar-admin">
+      <h1 id="panel-title">Dashboard</h1>
+      <div class="topbar-actions">
+        <span id="topbar-time" style="font-size:12px;color:var(--text-mid);"></span>
+        <button class="btn btn-sm btn-outline" onclick="refreshCurrentPanel()">🔄 Refresh</button>
+      </div>
+    </div>
+
+    <div class="content-area">
+
+      <!-- ── DASHBOARD ──────────────────────────────────────────── -->
+      <div id="panel-dashboard" class="panel">
+        <div class="stats-grid" id="analytics-stats">
+          <div class="stat-card"><div class="label">Total Listings</div><div class="value" id="stat-listings">—</div></div>
+          <div class="stat-card green"><div class="label">Live Now</div><div class="value" id="stat-live">—</div></div>
+          <div class="stat-card"><div class="label">Total Users</div><div class="value" id="stat-users">—</div></div>
+          <div class="stat-card orange"><div class="label">KYC Pending</div><div class="value" id="stat-kyc-pending">—</div></div>
+          <div class="stat-card"><div class="label">Total Bids</div><div class="value" id="stat-bids">—</div></div>
+          <div class="stat-card"><div class="label">Enquiries</div><div class="value" id="stat-enquiries">—</div><div class="sub" id="stat-new-enq"></div></div>
+          <div class="stat-card gold"><div class="label">Revenue (₹)</div><div class="value" id="stat-revenue">—</div></div>
+          <div class="stat-card"><div class="label">Verified Users</div><div class="value" id="stat-verified">—</div></div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;flex-wrap:wrap;">
+          <div class="table-wrap">
+            <div class="table-header"><h3>Recent Bids</h3></div>
+            <div style="overflow-x:auto;">
+              <table class="data-table">
+                <thead><tr><th>Listing</th><th>Bidder</th><th>Amount</th><th>Time</th></tr></thead>
+                <tbody id="recent-bids-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <div class="table-header"><h3>Top Areas</h3></div>
+            <div style="overflow-x:auto;">
+              <table class="data-table">
+                <thead><tr><th>Area</th><th>Listings</th></tr></thead>
+                <tbody id="top-areas-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── KYC REVIEW QUEUE ───────────────────────────────────── -->
+      <div id="panel-kyc-queue" class="panel hidden">
+        <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm kyc-filter-btn active" data-status="under_review">⏳ Pending Review</button>
+          <button class="btn btn-outline btn-sm kyc-filter-btn" data-status="flagged">⚠️ Flagged</button>
+          <button class="btn btn-outline btn-sm kyc-filter-btn" data-status="verified">✅ Verified</button>
+          <button class="btn btn-outline btn-sm kyc-filter-btn" data-status="rejected">❌ Rejected</button>
+          <button class="btn btn-outline btn-sm kyc-filter-btn" data-status="all">All</button>
+        </div>
+        <div id="kyc-cards-container" style="display:flex;flex-direction:column;gap:14px;"></div>
+      </div>
+
+      <!-- ── USERS ──────────────────────────────────────────────── -->
+      <div id="panel-users" class="panel hidden">
+        <div class="table-wrap">
+          <div class="table-header">
+            <h3>All Users</h3>
+            <div class="flex gap-2">
+              <select id="filter-user-kyc" style="padding:6px 10px;border-radius:6px;border:1px solid var(--border);font-size:12px;">
+                <option value="">All KYC</option>
+                <option value="verified">Verified</option>
+                <option value="under_review">Under Review</option>
+                <option value="not_started">Not Started</option>
+                <option value="rejected">Rejected</option>
+              </select>
+              <button class="btn btn-sm btn-outline" onclick="loadUsers()">Filter</button>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Mobile</th><th>Name</th><th>Role</th>
+                  <th>KYC</th><th>Legal</th><th>Plan</th><th>Joined</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="users-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── LISTINGS ───────────────────────────────────────────── -->
+      <div id="panel-listings" class="panel hidden">
+        <div class="table-wrap">
+          <div class="table-header">
+            <h3>All Listings</h3>
+            <div class="flex gap-2">
+              <input type="text" id="listing-search" placeholder="Search…" style="padding:6px 10px;border-radius:6px;border:1px solid var(--border);font-size:12px;width:180px;">
+              <button class="btn btn-sm btn-primary" data-panel="add-listing">+ Add Listing</button>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th><th>Title</th><th>Bank</th><th>Zone</th>
+                  <th>Status</th><th>Reserve ₹</th><th>Highest Bid ₹</th><th>Apply By</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="listings-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── ADD LISTING ────────────────────────────────────────── -->
+      <div id="panel-add-listing" class="panel hidden">
+        <div class="form-card">
+          <h3 style="margin-bottom:20px;">Add New Listing</h3>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Notice / Reference Code *</label>
+              <input type="text" id="new-notice-code" placeholder="BLR-PROP-XXX">
+            </div>
+            <div class="form-group">
+              <label>Bank / Institution *</label>
+              <input type="text" id="new-bank-name" placeholder="Canara Bank">
+            </div>
+            <div class="form-group">
+              <label>Authorized Officer</label>
+              <input type="text" id="new-officer" placeholder="Name / Designation">
+            </div>
+            <div class="form-group">
+              <label>Listing Title *</label>
+              <input type="text" id="new-title" placeholder="G+2 House, Vidyaranyapura…">
+            </div>
+            <div class="form-group">
+              <label>Zone *</label>
+              <select id="new-zone">
+                <option value="NORTH">North Bengaluru</option>
+                <option value="EAST">East Bengaluru</option>
+                <option value="SOUTH">South Bengaluru</option>
+                <option value="WEST">West Bengaluru</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Public Area (visible to all) *</label>
+              <input type="text" id="new-area" placeholder="Whitefield">
+            </div>
+            <div class="form-group">
+              <label>Exact Address (subscribers only) *</label>
+              <input type="text" id="new-exact-address" placeholder="Full street address">
+            </div>
+            <div class="form-group">
+              <label>Pincode</label>
+              <input type="text" id="new-pincode" placeholder="560001" maxlength="6">
+            </div>
+            <div class="form-group">
+              <label>Asset Type *</label>
+              <select id="new-move-type">
+                <option value="non_moveable">Non-Moveable (Property)</option>
+                <option value="moveable">Moveable (Vehicle)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Category *</label>
+              <select id="new-asset-group">
+                <option value="residential">Residential</option>
+                <option value="commercial_land">Commercial / Land</option>
+                <option value="2_wheeler">2-Wheeler</option>
+                <option value="4_wheeler">Car / 4-Wheeler</option>
+                <option value="commercial_heavy">Commercial Vehicle</option>
+                <option value="other_assets">Other Assets</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Sub-Type *</label>
+              <select id="new-item-kind">
+                <option value="flat_apartment">Flat / Apartment</option>
+                <option value="individual_house">Individual House</option>
+                <option value="residential_plot">Residential Plot</option>
+                <option value="office_space">Office Space</option>
+                <option value="retail_shop">Retail Shop</option>
+                <option value="industrial_plot">Industrial Plot / Shed</option>
+                <option value="agri_land">Agricultural Land</option>
+                <option value="scooty">Scooty / Scooter</option>
+                <option value="commuter_bike">Commuter Bike</option>
+                <option value="electric_2w">Electric 2-Wheeler</option>
+                <option value="hatchback">Hatchback</option>
+                <option value="sedan">Sedan</option>
+                <option value="suv_muv">SUV / MUV</option>
+                <option value="lorry_truck">Truck / Lorry</option>
+                <option value="delivery_van">Delivery Van</option>
+                <option value="bus">Bus</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Fuel Type</label>
+              <select id="new-fuel-type">
+                <option value="na">N/A (Property)</option>
+                <option value="petrol">Petrol</option>
+                <option value="diesel">Diesel</option>
+                <option value="electric">Electric</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Possession Type</label>
+              <select id="new-possession">
+                <option value="Physical">Physical</option>
+                <option value="Symbolic">Symbolic</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label>Specifications Summary *</label>
+              <textarea id="new-specs" placeholder="Area (Sq.Ft.), floors, facing direction, vehicle make/model, registration state, condition notes…"></textarea>
+            </div>
+            <div class="form-group full">
+              <label>Encumbrance Notes</label>
+              <input type="text" id="new-encumbrance" placeholder="Subject to SARFAESI notice verification…">
+            </div>
+            <div class="form-group full">
+              <label>Tax / Utility Dues Status</label>
+              <input type="text" id="new-tax" placeholder="Verify BBMP / BESCOM dues before bidding">
+            </div>
+            <div class="form-group">
+              <label>e-Auction Provider</label>
+              <input type="text" id="new-eauction" placeholder="e-BKray / SBI e-Auction / Bank Portal">
+            </div>
+            <div class="form-group">
+              <label>Reserve Price (₹) *</label>
+              <input type="number" id="new-base-price" placeholder="1620000" min="1">
+            </div>
+            <div class="form-group">
+              <label>EMD Amount (₹) *</label>
+              <input type="number" id="new-emd" placeholder="162000" min="1">
+            </div>
+            <div class="form-group">
+              <label>Min Bid Increment (₹) *</label>
+              <input type="number" id="new-increment" placeholder="100000" value="100000" min="1000">
+            </div>
+            <div class="form-group">
+              <label>Apply By Date *</label>
+              <input type="text" id="new-apply-by" placeholder="31 Jan 2027">
+            </div>
+            <div class="form-group">
+              <label>Auction Date *</label>
+              <input type="text" id="new-auction-date" placeholder="02 Feb 2027">
+            </div>
+            <div class="form-group">
+              <label>Closing Date/Time (ISO UTC, for countdown)</label>
+              <input type="text" id="new-closing-at" placeholder="2027-02-02T10:00:00Z">
+            </div>
+            <div class="form-group">
+              <label>Status</label>
+              <select id="new-status">
+                <option value="Upcoming">Upcoming</option>
+                <option value="Live Bidding" selected>Live Bidding</option>
+                <option value="EMD Deadline Soon">EMD Deadline Soon</option>
+                <option value="H1 Pending">H1 Pending</option>
+                <option value="Sold">Sold</option>
+                <option value="Unsold">Unsold</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Image 1 URL (optional)</label>
+              <input type="text" id="new-img1" placeholder="/media/photo1.jpg">
+            </div>
+            <div class="form-group">
+              <label>Image 2 URL (optional)</label>
+              <input type="text" id="new-img2" placeholder="/media/photo2.jpg">
+            </div>
+            <div class="form-group full">
+              <label>Video URL (optional)</label>
+              <input type="text" id="new-video" placeholder="/media/video.mp4">
+            </div>
+          </div>
+          <div class="flex gap-2 mt-3">
+            <button class="btn btn-gold" id="btn-create-listing">Create Listing</button>
+            <button class="btn btn-outline" data-panel="listings">Cancel</button>
+          </div>
+          <div id="add-listing-result" class="mt-2 hidden" style="padding:12px;border-radius:8px;"></div>
+        </div>
+      </div>
+
+      <!-- ── ENQUIRIES / CRM ────────────────────────────────────── -->
+      <div id="panel-enquiries" class="panel hidden">
+        <div class="tab-nav">
+          <button class="active" data-enq-filter="all">All</button>
+          <button data-enq-filter="New">New</button>
+          <button data-enq-filter="Contacted">Contacted</button>
+          <button data-enq-filter="Follow-Up">Follow-Up</button>
+          <button data-enq-filter="Closed">Closed</button>
+        </div>
+        <div class="table-wrap">
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th><th>Name</th><th>Phone</th><th>Listing</th>
+                  <th>Source</th><th>Loan?</th><th>Status</th><th>Created</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="enquiries-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── SITE VISITS ────────────────────────────────────────── -->
+      <div id="panel-visits" class="panel hidden">
+        <div class="table-wrap">
+          <div class="table-header"><h3>Site / Yard Visit Requests</h3></div>
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead>
+                <tr><th>ID</th><th>Mobile</th><th>Listing</th><th>Preferred Date</th><th>Status</th><th>Notes</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="visits-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PAYMENTS ───────────────────────────────────────────── -->
+      <div id="panel-payments" class="panel hidden">
+        <div class="table-wrap">
+          <div class="table-header"><h3>Payment Transactions</h3></div>
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead>
+                <tr><th>Order ID</th><th>Mobile</th><th>Purpose</th><th>Plan</th><th>Amount</th><th>Method</th><th>Status</th><th>Date</th></tr>
+              </thead>
+              <tbody id="payments-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── AUDIT LOGS ─────────────────────────────────────────── -->
+      <div id="panel-audit-logs" class="panel hidden">
+        <div class="table-wrap">
+          <div class="table-header"><h3>Audit Log</h3><button class="btn btn-sm btn-outline" onclick="loadAuditLogs()">Refresh</button></div>
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead>
+                <tr><th>Actor</th><th>Action</th><th>Entity</th><th>Details</th><th>IP</th><th>Time</th></tr>
+              </thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content-area -->
+  </div><!-- /main-content -->
+</div><!-- /admin-layout -->
+
+<!-- KYC Decision Modal -->
+<div id="kyc-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:1000;align-items:center;justify-content:center;">
+  <div style="background:white;border-radius:14px;padding:28px;max-width:420px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,0.2);">
+    <h3 style="margin-bottom:14px;">KYC Decision</h3>
+    <p class="text-muted mb-2">Mobile: <strong id="kyc-modal-mobile"></strong></p>
+    <p class="text-muted mb-2">PAN: <strong id="kyc-modal-pan" style="font-family:monospace;"></strong></p>
+    <div class="form-group mb-2">
+      <label>Decision</label>
+      <select id="kyc-decision-select">
+        <option value="verified">✅ Verified — Approve KYC</option>
+        <option value="rejected">❌ Rejected — Decline KYC</option>
+      </select>
+    </div>
+    <div class="form-group mb-2">
+      <label>Reason / Notes (shown to user if rejected)</label>
+      <textarea id="kyc-decision-reason" placeholder="PAN mismatch / face unclear / court case found…" style="min-height:70px;"></textarea>
+    </div>
+    <div class="flex gap-2">
+      <button class="btn btn-gold" id="btn-confirm-kyc">Confirm Decision</button>
+      <button class="btn btn-outline" onclick="closeKycModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Admin JS ──────────────────────────────────────────────────────────────────
+const PANELS = ['dashboard','kyc-queue','users','listings','add-listing','enquiries','visits','payments','audit-logs'];
+let currentPanel = 'dashboard';
+let currentKycMobile = '';
+
+function getAdminKey() { return document.getElementById('admin-key-input').value.trim() || 'bidblr-admin-2026'; }
+
+function adminHeaders() {
+  return { 'Content-Type': 'application/json', 'x-admin-key': getAdminKey() };
+}
+
+async function adminFetch(path, opts = {}) {
+  const r = await fetch(path, { headers: adminHeaders(), ...opts });
+  if (!r.ok) {
+    const d = await r.json().catch(() => ({}));
+    throw new Error(d.detail || `Error ${r.status}`);
+  }
+  return r.json();
+}
+
+function toast(msg, type = 'info') {
+  const c = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<strong>${{'success':'✅','error':'❌','warn':'⚠️','info':'ℹ️'}[type]||'ℹ️'} ${msg}</strong>`;
+  c.appendChild(el);
+  setTimeout(() => { el.style.opacity='0'; setTimeout(() => el.remove(), 300); }, 4000);
+}
+
+function fmt(n) { return Number(n||0).toLocaleString('en-IN'); }
+
+function showPanel(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.add('hidden'));
+  const panel = document.getElementById(`panel-${id}`);
+  if (panel) panel.classList.remove('hidden');
+  document.querySelectorAll('.sidebar-nav a').forEach(a => a.classList.toggle('active', a.dataset.panel === id));
+  document.getElementById('panel-title').textContent = {
+    'dashboard':'Dashboard','kyc-queue':'KYC Review Queue','users':'All Users',
+    'listings':'Manage Listings','add-listing':'Add Listing',
+    'enquiries':'Enquiries / CRM','visits':'Site Visits',
+    'payments':'Payments','audit-logs':'Audit Log',
+  }[id] || id;
+  currentPanel = id;
+  loadPanel(id);
+}
+
+function loadPanel(id) {
+  if (id === 'dashboard') loadDashboard();
+  else if (id === 'kyc-queue') loadKycQueue('under_review');
+  else if (id === 'users') loadUsers();
+  else if (id === 'listings') loadListings();
+  else if (id === 'enquiries') loadEnquiries('all');
+  else if (id === 'visits') loadVisits();
+  else if (id === 'payments') loadPayments();
+  else if (id === 'audit-logs') loadAuditLogs();
+}
+
+function refreshCurrentPanel() { loadPanel(currentPanel); }
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    const d = await adminFetch('/api/admin/analytics');
+    document.getElementById('stat-listings').textContent = d.listings.total;
+    document.getElementById('stat-live').textContent = d.listings.live;
+    document.getElementById('stat-users').textContent = d.users.total;
+    document.getElementById('stat-kyc-pending').textContent = d.users.kyc_pending;
+    document.getElementById('stat-bids').textContent = d.bids.total;
+    document.getElementById('stat-enquiries').textContent = d.enquiries.total;
+    document.getElementById('stat-new-enq').textContent = `${d.enquiries.new} new`;
+    document.getElementById('stat-revenue').textContent = `₹${fmt(d.revenue_inr)}`;
+    document.getElementById('stat-verified').textContent = d.users.kyc_verified;
+
+    document.getElementById('recent-bids-tbody').innerHTML = d.recent_bids.map(b => `
+      <tr>
+        <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;">${b.title}</td>
+        <td>XXXXXX${b.bidder_last4}</td>
+        <td><strong>₹${fmt(b.amount)}</strong></td>
+        <td style="font-size:11px;">${new Date(b.created_at).toLocaleString('en-IN')}</td>
+      </tr>`).join('') || '<tr><td colspan="4" class="text-muted text-center">No bids yet</td></tr>';
+
+    document.getElementById('top-areas-tbody').innerHTML = d.top_areas.map(a => `
+      <tr><td>${a.public_area}</td><td><strong>${a.cnt}</strong></td></tr>`).join('');
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ── KYC Queue ─────────────────────────────────────────────────────────────────
+async function loadKycQueue(status) {
+  document.querySelectorAll('.kyc-filter-btn').forEach(b => b.classList.toggle('active', b.dataset.status === status));
+  const container = document.getElementById('kyc-cards-container');
+  container.innerHTML = '<div class="text-center" style="padding:30px;"><div class="spinner"></div></div>';
+  try {
+    const items = await adminFetch(`/api/admin/kyc/queue?status=${status}`);
+    if (!items.length) {
+      container.innerHTML = '<div class="empty-state"><div class="icon">✅</div><p>No KYC submissions for this filter.</p></div>';
+      return;
+    }
+    container.innerHTML = items.map(u => {
+      const legalBadge = {
+        'clear': '<span class="badge badge-green">Legal: Clear</span>',
+        'flagged': '<span class="badge badge-red">Legal: Flagged ⚠️</span>',
+        'under_review': '<span class="badge badge-orange">Legal: Under Review</span>',
+        'not_started': '<span class="badge badge-gray">Legal: Not Checked</span>',
+      }[u.legal_check_status] || '';
+
+      return `<div class="kyc-card">
+        ${u.face_photo_path
+          ? `<img class="face-thumb" src="/uploads/kyc/${u.face_photo_path.split(/[\\/]/).pop()}" alt="Face" onerror="this.outerHTML='<div class=face-placeholder>😶</div>'">`
+          : '<div class="face-placeholder">😶</div>'}
+        <div class="info">
+          <div class="mobile">${u.mobile}</div>
+          <div class="pan">${u.pan_number || '—'}</div>
+          <div style="margin:6px 0;display:flex;gap:6px;flex-wrap:wrap;">
+            ${legalBadge}
+            <span class="badge ${
+              u.kyc_status === 'verified' ? 'badge-green' :
+              u.kyc_status === 'under_review' ? 'badge-orange' :
+              u.kyc_status === 'flagged' ? 'badge-red' : 'badge-gray'
+            }">${u.kyc_status?.replace('_',' ') || '—'}</span>
+          </div>
+          ${u.legal_check_summary ? `<div class="text-muted" style="font-size:12px;margin-bottom:6px;">${u.legal_check_summary}</div>` : ''}
+          <div style="font-size:11px;color:var(--text-muted);">
+            Name: ${u.full_name || '—'} &nbsp;·&nbsp;
+            Submitted: ${u.kyc_submitted_at ? new Date(u.kyc_submitted_at).toLocaleString('en-IN') : '—'}
+          </div>
+          <div class="kyc-actions">
+            <button class="btn btn-sm btn-gold" onclick="openKycModal('${u.mobile}','${u.pan_number||''}')">Review & Decide</button>
+            ${u.face_photo_path ? `<a href="/uploads/kyc/${u.face_photo_path.split(/[\\/]/).pop()}" target="_blank" class="btn btn-sm btn-outline">View Photo</a>` : ''}
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  } catch(e) { container.innerHTML = `<div class="empty-state"><p>${e.message}</p></div>`; }
+}
+
+function openKycModal(mobile, pan) {
+  currentKycMobile = mobile;
+  document.getElementById('kyc-modal-mobile').textContent = mobile;
+  document.getElementById('kyc-modal-pan').textContent = pan || '—';
+  document.getElementById('kyc-modal').style.display = 'flex';
+}
+function closeKycModal() { document.getElementById('kyc-modal').style.display = 'none'; }
+
+document.getElementById('btn-confirm-kyc').onclick = async () => {
+  const decision = document.getElementById('kyc-decision-select').value;
+  const reason = document.getElementById('kyc-decision-reason').value.trim();
+  try {
+    await adminFetch('/api/admin/kyc/decide', {
+      method: 'POST',
+      body: JSON.stringify({ mobile: currentKycMobile, decision, reason }),
+    });
+    toast(`KYC ${decision} for ${currentKycMobile}`, 'success');
+    closeKycModal();
+    loadKycQueue(document.querySelector('.kyc-filter-btn.active')?.dataset.status || 'under_review');
+  } catch(e) { toast(e.message, 'error'); }
+};
+
+// ── Users ─────────────────────────────────────────────────────────────────────
+async function loadUsers() {
+  const kycF = document.getElementById('filter-user-kyc')?.value || '';
+  const tbody = document.getElementById('users-tbody');
+  tbody.innerHTML = '<tr><td colspan="8" class="text-center"><div class="spinner"></div></td></tr>';
+  try {
+    const params = kycF ? `?kyc_status=${kycF}` : '';
+    const users = await adminFetch(`/api/admin/users${params}`);
+    tbody.innerHTML = users.map(u => `<tr>
+      <td>${u.mobile}</td>
+      <td>${u.full_name || '—'}</td>
+      <td><span class="badge ${u.role === 'admin' ? 'badge-purple' : u.role === 'banned' ? 'badge-red' : 'badge-blue'}">${u.role}</span></td>
+      <td><span class="badge ${u.kyc_status === 'verified' ? 'badge-green' : u.kyc_status === 'under_review' ? 'badge-orange' : 'badge-gray'}">${u.kyc_status || '—'}</span></td>
+      <td><span class="badge ${u.legal_check_status === 'flagged' ? 'badge-red' : 'badge-gray'}">${u.legal_check_status || '—'}</span></td>
+      <td><span class="badge badge-gold">${u.active_plan || 'free'}</span></td>
+      <td style="font-size:11px;">${new Date(u.created_at).toLocaleDateString('en-IN')}</td>
+      <td>
+        <button class="btn btn-xs btn-outline" onclick="openKycModal('${u.mobile}','')">KYC</button>
+      </td>
+    </tr>`).join('') || '<tr><td colspan="8" class="text-muted text-center">No users</td></tr>';
+  } catch(e) { tbody.innerHTML = `<tr><td colspan="8">${e.message}</td></tr>`; }
+}
+
+// ── Listings ──────────────────────────────────────────────────────────────────
+async function loadListings() {
+  const tbody = document.getElementById('listings-tbody');
+  tbody.innerHTML = '<tr><td colspan="9" class="text-center"><div class="spinner"></div></td></tr>';
+  try {
+    const items = await fetch('/api/listings', { headers: adminHeaders() }).then(r => r.json());
+    const search = document.getElementById('listing-search')?.value?.toLowerCase() || '';
+    const filtered = search ? items.filter(l => (l.title+l.bank_name).toLowerCase().includes(search)) : items;
+    tbody.innerHTML = filtered.map(l => `<tr>
+      <td>#${l.id}</td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;" title="${l.title}">${l.title}</td>
+      <td>${l.bank_name}</td>
+      <td>${l.zone}</td>
+      <td><span class="badge ${l.status==='Live Bidding'?'badge-green':l.status==='Upcoming'?'badge-blue':'badge-gray'}">${l.status}</span></td>
+      <td>₹${fmt(l.base_price)}</td>
+      <td>₹${fmt(l.highest_bid)}</td>
+      <td>${l.apply_by}</td>
+      <td>
+        <button class="btn btn-xs btn-danger" onclick="deleteListing(${l.id},'${l.title.replace(/'/g,'')}')">Del</button>
+      </td>
+    </tr>`).join('') || '<tr><td colspan="9" class="text-muted text-center">No listings</td></tr>';
+  } catch(e) { tbody.innerHTML = `<tr><td colspan="9">${e.message}</td></tr>`; }
+}
+
+async function deleteListing(id, title) {
+  if (!confirm(`Delete listing #${id}: ${title}? This cannot be undone.`)) return;
+  try {
+    await adminFetch(`/api/admin/listings/${id}`, { method: 'DELETE' });
+    toast(`Listing #${id} deleted`, 'success');
+    loadListings();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ── Add Listing ───────────────────────────────────────────────────────────────
+document.getElementById('btn-create-listing').onclick = async () => {
+  const btn = document.getElementById('btn-create-listing');
+  btn.disabled = true; btn.textContent = 'Creating…';
+  const result = document.getElementById('add-listing-result');
+
+  const payload = {
+    notice_code: document.getElementById('new-notice-code').value.trim(),
+    bank_name: document.getElementById('new-bank-name').value.trim(),
+    authorized_officer: document.getElementById('new-officer').value.trim(),
+    title: document.getElementById('new-title').value.trim(),
+    zone: document.getElementById('new-zone').value,
+    public_area: document.getElementById('new-area').value.trim(),
+    exact_address: document.getElementById('new-exact-address').value.trim(),
+    pincode: document.getElementById('new-pincode').value.trim(),
+    move_type: document.getElementById('new-move-type').value,
+    asset_group: document.getElementById('new-asset-group').value,
+    item_kind: document.getElementById('new-item-kind').value,
+    fuel_type: document.getElementById('new-fuel-type').value,
+    possession_type: document.getElementById('new-possession').value,
+    specs_summary: document.getElementById('new-specs').value.trim(),
+    encumbrance_notes: document.getElementById('new-encumbrance').value.trim(),
+    tax_dues_status: document.getElementById('new-tax').value.trim(),
+    eauction_provider: document.getElementById('new-eauction').value.trim(),
+    base_price: parseInt(document.getElementById('new-base-price').value),
+    emd_amount: parseInt(document.getElementById('new-emd').value),
+    min_increment: parseInt(document.getElementById('new-increment').value),
+    apply_by: document.getElementById('new-apply-by').value.trim(),
+    auction_date: document.getElementById('new-auction-date').value.trim(),
+    closing_at: document.getElementById('new-closing-at').value.trim() || null,
+    status: document.getElementById('new-status').value,
+    img1: document.getElementById('new-img1').value.trim(),
+    img2: document.getElementById('new-img2').value.trim(),
+    video: document.getElementById('new-video').value.trim(),
+  };
+
+  try {
+    const r = await adminFetch('/api/listings', { method: 'POST', body: JSON.stringify(payload) });
+    result.style.background = '#edfaf2'; result.style.border = '1px solid #1e8449'; result.style.color = '#1a7a3a';
+    result.textContent = `✅ Listing created! ID: ${r.id}`;
+    result.classList.remove('hidden');
+    toast(`Listing #${r.id} created successfully!`, 'success');
+  } catch(e) {
+    result.style.background = '#fdf0f0'; result.style.border = '1px solid #c0392b'; result.style.color = '#c0392b';
+    result.textContent = `❌ ${e.message}`;
+    result.classList.remove('hidden');
+    toast(e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Create Listing';
+  }
+};
+
+// ── Enquiries ─────────────────────────────────────────────────────────────────
+async function loadEnquiries(status) {
+  document.querySelectorAll('[data-enq-filter]').forEach(b => b.classList.toggle('active', b.dataset.enqFilter === status));
+  const tbody = document.getElementById('enquiries-tbody');
+  tbody.innerHTML = '<tr><td colspan="9" class="text-center"><div class="spinner"></div></td></tr>';
+  try {
+    const params = status === 'all' ? '' : `?status=${status}`;
+    const items = await adminFetch(`/api/enquiries${params}`);
+    tbody.innerHTML = items.map(e => `<tr>
+      <td>${e.id}</td>
+      <td>${e.buyer_name}</td>
+      <td>${e.buyer_phone}</td>
+      <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">${e.listing_title || e.listing_id || '—'}</td>
+      <td>${e.lead_source}</td>
+      <td>${e.needs_loan ? '✅' : '—'}</td>
+      <td>
+        <select onchange="updateEnquiryStatus(${e.id}, this.value)" style="font-size:11px;padding:3px 6px;border-radius:4px;">
+          ${['New','Contacted','Follow-Up','Interested','Closed'].map(s =>
+            `<option ${e.follow_up_status===s?'selected':''}>${s}</option>`
+          ).join('')}
+        </select>
+      </td>
+      <td style="font-size:11px;">${new Date(e.created_at).toLocaleDateString('en-IN')}</td>
+      <td>${e.note ? `<span title="${e.note}" style="cursor:help;">📝</span>` : '—'}</td>
+    </tr>`).join('') || '<tr><td colspan="9" class="text-muted text-center">No enquiries</td></tr>';
+  } catch(e) { tbody.innerHTML = `<tr><td colspan="9">${e.message}</td></tr>`; }
+}
+
+async function updateEnquiryStatus(id, status) {
+  try {
+    await adminFetch(`/api/enquiries/${id}`, { method: 'PATCH', body: JSON.stringify({ follow_up_status: status }) });
+    toast(`Enquiry #${id} → ${status}`, 'success');
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ── Visits ────────────────────────────────────────────────────────────────────
+async function loadVisits() {
+  const tbody = document.getElementById('visits-tbody');
+  tbody.innerHTML = '<tr><td colspan="7" class="text-center"><div class="spinner"></div></td></tr>';
+  try {
+    const items = await adminFetch('/api/enquiries/visits');
+    tbody.innerHTML = items.map(v => `<tr>
+      <td>${v.id}</td><td>${v.mobile}</td>
+      <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">${v.listing_title || v.listing_id}</td>
+      <td>${v.preferred_date}</td>
+      <td><span class="badge ${v.status==='Confirmed'?'badge-green':v.status==='Requested'?'badge-orange':'badge-gray'}">${v.status}</span></td>
+      <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;">${v.field_notes||'—'}</td>
+      <td>
+        <button class="btn btn-xs btn-gold" onclick="confirmVisit(${v.id})">Confirm</button>
+        <button class="btn btn-xs btn-outline" onclick="completeVisit(${v.id})">Done</button>
+      </td>
+    </tr>`).join('') || '<tr><td colspan="7" class="text-muted text-center">No visit requests</td></tr>';
+  } catch(e) { tbody.innerHTML = `<tr><td colspan="7">${e.message}</td></tr>`; }
+}
+
+async function confirmVisit(id) {
+  try {
+    await adminFetch(`/api/enquiries/visits/${id}?status=Confirmed`, { method: 'PATCH' });
+    toast(`Visit #${id} confirmed`, 'success'); loadVisits();
+  } catch(e) { toast(e.message, 'error'); }
+}
+async function completeVisit(id) {
+  const notes = prompt('Field notes (optional):') || '';
+  try {
+    await adminFetch(`/api/enquiries/visits/${id}?status=Completed&field_notes=${encodeURIComponent(notes)}`, { method: 'PATCH' });
+    toast(`Visit #${id} completed`, 'success'); loadVisits();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ── Payments ──────────────────────────────────────────────────────────────────
+async function loadPayments() {
+  const tbody = document.getElementById('payments-tbody');
+  tbody.innerHTML = '<tr><td colspan="8" class="text-center"><div class="spinner"></div></td></tr>';
+  try {
+    const items = await adminFetch('/api/admin/users').then(async () => {
+      return fetch('/api/payments/history', { headers: adminHeaders() }).then(r => r.json());
+    }).catch(async () => {
+      // Fallback: query all payments via analytics
+      const a = await adminFetch('/api/admin/analytics');
+      return [];
+    });
+    tbody.innerHTML = items.length
+      ? items.map(p => `<tr>
+          <td style="font-size:11px;">${p.order_id}</td>
+          <td>${p.mobile}</td>
+          <td>${p.purpose}</td>
+          <td>${p.plan_key || '—'}</td>
+          <td><strong>₹${fmt(p.amount_inr)}</strong></td>
+          <td>${p.method}</td>
+          <td><span class="badge ${p.status==='paid'||p.status==='paid_demo'?'badge-green':'badge-red'}">${p.status}</span></td>
+          <td style="font-size:11px;">${new Date(p.created_at).toLocaleDateString('en-IN')}</td>
+        </tr>`).join('')
+      : '<tr><td colspan="8" class="text-muted text-center">No payments yet</td></tr>';
+  } catch(e) { tbody.innerHTML = `<tr><td colspan="8">${e.message}</td></tr>`; }
+}
+
+// ── Audit Logs ────────────────────────────────────────────────────────────────
+async function loadAuditLogs() {
+  const tbody = document.getElementById('audit-tbody');
+  tbody.innerHTML = '<tr><td colspan="6" class="text-center"><div class="spinner"></div></td></tr>';
+  try {
+    const items = await adminFetch('/api/admin/audit-logs');
+    tbody.innerHTML = items.map(a => `<tr>
+      <td>${a.actor_mobile}</td>
+      <td><strong>${a.action}</strong></td>
+      <td>${a.entity_type}: ${a.entity_id}</td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;">${a.details||'—'}</td>
+      <td style="font-size:11px;">${a.ip_address||'—'}</td>
+      <td style="font-size:11px;">${new Date(a.created_at).toLocaleString('en-IN')}</td>
+    </tr>`).join('') || '<tr><td colspan="6" class="text-muted text-center">No audit logs</td></tr>';
+  } catch(e) { tbody.innerHTML = `<tr><td colspan="6">${e.message}</td></tr>`; }
+}
+
+// ── Event Bindings ────────────────────────────────────────────────────────────
+document.querySelectorAll('[data-panel]').forEach(el => {
+  el.addEventListener('click', (e) => { e.preventDefault(); showPanel(el.dataset.panel); });
+});
+document.querySelectorAll('.kyc-filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => loadKycQueue(btn.dataset.status));
+});
+document.querySelectorAll('[data-enq-filter]').forEach(btn => {
+  btn.addEventListener('click', () => loadEnquiries(btn.dataset.enqFilter));
+});
+document.getElementById('listing-search')?.addEventListener('input', loadListings);
+
+// Clock
+function updateClock() {
+  document.getElementById('topbar-time').textContent = new Date().toLocaleString('en-IN');
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// Admin key stored in sidebar
+document.getElementById('admin-key-input').addEventListener('change', (e) => {
+  localStorage.setItem('bb_admin_key', e.target.value);
+});
+document.getElementById('admin-key-input').value = localStorage.getItem('bb_admin_key') || 'bidblr-admin-2026';
+document.getElementById('admin-id-display').textContent = 'Admin Console v2';
+
+// Auto-load dashboard
+showPanel('dashboard');
+</script>
+</body>
+</html>

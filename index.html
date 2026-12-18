@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BidBengaluru — Bank Auction Portal</title>
+  <style>
+    :root {
+      --navy: #0a2540;
+      --blue: #1d4ed8;
+      --blue-bright: #2563eb;
+      --sky: #eff6ff;
+      --sky-border: #bfdbfe;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #dbeafe;
+      --text: #0f172a;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+
+    header { background: var(--navy); color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; position: sticky; top: 0; z-index: 50; box-shadow: 0 2px 10px rgba(10,37,64,0.18); }
+    .brand { font-size: 20px; font-weight: bold; letter-spacing: 0.2px; }
+    .sub-links { font-size: 11px; color: #93c5fd; margin-top: 2px; }
+    nav { display: flex; flex-wrap: wrap; gap: 16px; }
+    nav a { color: #e0f2fe; text-decoration: none; font-size: 13px; font-weight: bold; }
+    nav a:hover { color: #60a5fa; }
+
+    .hero { background: linear-gradient(135deg, #0a2540 0%, #1d4ed8 100%); color: #fff; padding: 34px 24px; }
+    .hero-inner { max-width: 1160px; margin: 0 auto; display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; align-items: center; }
+    @media (max-width: 820px) { .hero-inner { grid-template-columns: 1fr; } }
+    .hero-tag { font-size: 11px; font-weight: bold; letter-spacing: 1.2px; color: #93c5fd; text-transform: uppercase; }
+    .hero h1 { margin: 8px 0 10px; font-size: 34px; line-height: 1.15; }
+    .hero p { margin: 0 0 16px; color: #dbeafe; font-size: 15px; max-width: 580px; }
+    .hero-btn { display: inline-block; background: #fff; color: var(--navy); font-weight: bold; padding: 10px 18px; border-radius: 999px; text-decoration: none; font-size: 14px; }
+    .hero-btn:hover { background: #eff6ff; }
+
+    .compass-wrap { display: flex; justify-content: center; }
+    .compass { position: relative; width: 210px; height: 210px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.35); display: flex; align-items: center; justify-content: center; }
+    .compass::before { content: ""; position: absolute; width: 136px; height: 136px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22); }
+    .blr-core { width: 52px; height: 52px; border-radius: 50%; background: #60a5fa; color: var(--navy); font-weight: bold; font-size: 13px; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 8px rgba(96,165,250,0.22); z-index: 2; }
+    .dir-btn { position: absolute; background: rgba(10,37,64,0.75); color: #fff; border: 1px solid rgba(255,255,255,0.35); border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: bold; cursor: pointer; }
+    .dir-btn:hover, .dir-btn.active { background: #fff; color: var(--navy); }
+    .dir-north { top: 8px; }
+    .dir-south { bottom: 8px; }
+    .dir-west { left: 6px; }
+    .dir-east { right: 6px; }
+
+    .container { max-width: 1160px; margin: 20px auto; padding: 0 16px; }
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .metric-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 15px; box-shadow: 0 2px 8px rgba(29,78,216,0.06); }
+    .metric-label { font-size: 11px; text-transform: uppercase; font-weight: bold; color: var(--blue); }
+    .metric-value { font-size: 22px; font-weight: bold; color: var(--navy); margin-top: 4px; }
+    .metric-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 22px; box-shadow: 0 2px 10px rgba(29,78,216,0.06); margin-bottom: 22px; }
+    .card h2 { margin-top: 0; font-size: 20px; color: var(--navy); }
+
+    .cascade-panel { background: var(--sky); border: 1px solid var(--sky-border); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+    .cascade-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .cascade-title { font-size: 13px; font-weight: bold; color: var(--navy); }
+    .cascade-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .cascade-field label { display: block; font-size: 11px; font-weight: bold; text-transform: uppercase; color: var(--blue); margin-bottom: 5px; }
+    .cascade-field select, .filter-bar input, .filter-bar select, .form-group input, .form-group select, .form-group textarea {
+      width: 100%; padding: 9px 10px; border: 1px solid #93c5fd; border-radius: 6px; font-size: 14px; background: #fff; color: var(--text);
+    }
+    .filter-bar input, .filter-bar select, .form-group input, .form-group select, .form-group textarea {
+      border-color: #cbd5e1;
+    }
+    .filter-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 16px; }
+
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: bold; margin-right: 6px; margin-bottom: 4px; }
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+    .badge-sky { background: #e0f2fe; color: #0369a1; }
+    .badge-indigo { background: #e0e7ff; color: #3730a3; }
+
+    .prop-card { border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 16px; background: #f8fbff; }
+    .prop-price { font-size: 20px; font-weight: bold; color: var(--blue-bright); margin: 6px 0; }
+    .prop-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 13px; margin: 10px 0; }
+    .legal-note { font-size: 12px; color: #334155; background: #fff; border-left: 3px solid var(--blue-bright); padding: 8px 10px; border-radius: 4px; margin: 8px 0; }
+
+    .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 12px 0; }
+    .media-box { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
+    .media-box img { width: 100%; height: 175px; object-fit: cover; border-radius: 6px; cursor: zoom-in; }
+    .media-box video { width: 100%; height: 175px; object-fit: cover; border-radius: 6px; background: #000; }
+    .media-caption { font-size: 12px; color: var(--muted); margin-top: 6px; font-weight: bold; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 4px; color: #1e293b; }
+    .inline-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .inline-row input { flex: 1; min-width: 170px; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
+
+    .btn { padding: 9px 15px; border: none; border-radius: 6px; font-size: 14px; font-weight: bold; cursor: pointer; color: #fff; background: var(--blue-bright); }
+    .btn-navy { background: var(--navy); }
+    .btn-sm { padding: 6px 11px; font-size: 12px; }
+    .btn-outline { background: #fff; color: var(--blue); border: 1px solid #93c5fd; }
+    .btn:hover { opacity: 0.92; }
+
+    .plans-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .plan-card { border: 1px solid var(--border); border-radius: 10px; padding: 16px; background: #f8fbff; display: flex; flex-direction: column; justify-content: space-between; }
+    .plan-card.featured { border: 2px solid var(--blue-bright); background: #fff; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+    th { background: var(--sky); color: var(--navy); }
+
+    .banner { padding: 10px 14px; border-radius: 6px; font-size: 13px; margin-top: 10px; }
+    .ok { background: #dbeafe; color: #1e3a8a; }
+    .err { background: #fee2e2; color: #991b1b; }
+    .hidden { display: none; }
+
+    .modal { position: fixed; inset: 0; background: rgba(10,37,64,0.9); display: flex; align-items: center; justify-content: center; z-index: 200; padding: 20px; }
+    .modal img { max-width: 95vw; max-height: 90vh; border-radius: 8px; border: 2px solid #fff; }
+    .modal.hidden { display: none; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <div class="brand">BidBengaluru</div>
+      <div class="sub-links">OTP sign-in &bull; KYC submission &bull; Property &amp; Vehicle media &bull; Auction bids &bull; Buyer enquiries</div>
+    </div>
+    <nav>
+      <a href="#auth-kyc">Buyer Sign-In &amp; KYC</a>
+      <a href="#catalog">Explore Listings</a>
+      <a href="#add-listing">Post Listing</a>
+      <a href="#subscriptions">Membership</a>
+      <a href="#leads">Enquiries CRM</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <div>
+        <div class="hero-tag">BENGALURU AUCTION DESK &bull; NORTH, EAST, SOUTH &amp; WEST</div>
+        <h1>Find your next move in Bengaluru.</h1>
+        <p>Filter SARFAESI / DRT bank recovery listings by Bengaluru North, East, South, and West, any Bengaluru locality, and moveable or immovable asset types.</p>
+        <a href="#catalog" class="hero-btn">Explore Bengaluru listings &rarr;</a>
+      </div>
+      <div class="compass-wrap">
+        <div class="compass">
+          <button type="button" class="dir-btn dir-north" onclick="toggleZone('NORTH', this)">NORTH</button>
+          <button type="button" class="dir-btn dir-east" onclick="toggleZone('EAST', this)">EAST</button>
+          <button type="button" class="dir-btn dir-south" onclick="toggleZone('SOUTH', this)">SOUTH</button>
+          <button type="button" class="dir-btn dir-west" onclick="toggleZone('WEST', this)">WEST</button>
+          <div class="blr-core">BLR</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="container">
+
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-label">Live Visitors</div>
+        <div class="metric-value" id="liveVisitors">1</div>
+        <div class="metric-sub">WebSocket real-time count</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">User Session</div>
+        <div class="metric-value" id="sessionStatus" style="font-size:15px;">Not Logged In</div>
+        <div class="metric-sub" id="kycBadgeText">OTP &amp; KYC required to bid</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Active Listings</div>
+        <div class="metric-value" id="propCount">0</div>
+        <div class="metric-sub" id="watchlistCountText">Synced with SQLite DB</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Captured Leads</div>
+        <div class="metric-value" id="leadCount">0</div>
+        <div class="metric-sub">Track follow-ups below</div>
+      </div>
+    </div>
+
+    <div class="card" id="catalog">
+      <h2>Explore Bengaluru Auctions</h2>
+
+      <div class="cascade-panel">
+        <div class="cascade-head">
+          <span class="cascade-title">Cascading Asset &amp; Bengaluru Location Selector</span>
+          <button type="button" class="btn btn-sm btn-outline" onclick="resetCascadeFilters()">Reset Filters</button>
+        </div>
+
+        <div class="cascade-grid">
+          <div class="cascade-field">
+            <label for="zoneFilter">Bengaluru Zone (N / E / S / W)</label>
+            <select id="zoneFilter" onchange="syncCompassFromDropdown(); renderListings()">
+              <option value="all">All Bengaluru Zones</option>
+              <option value="NORTH">Bengaluru North</option>
+              <option value="EAST">Bengaluru East</option>
+              <option value="SOUTH">Bengaluru South</option>
+              <option value="WEST">Bengaluru West</option>
+            </select>
+          </div>
+
+          <div class="cascade-field">
+            <label for="localityFilter">Bengaluru Location / Locality</label>
+            <select id="localityFilter" onchange="renderListings()">
+              <option value="all">Any Location in Bengaluru</option>
+            </select>
+          </div>
+
+          <div class="cascade-field">
+            <label for="moveSelect">Moveable / Non-Moveable</label>
+            <select id="moveSelect" onchange="onMoveChange()">
+              <option value="all">All Assets</option>
+              <option value="moveable">Moveable (Vehicles &amp; Other)</option>
+              <option value="non_moveable">Non-Moveable (Immovable Properties)</option>
+            </select>
+          </div>
+
+          <div class="cascade-field">
+            <label for="groupSelect">Asset Group</label>
+            <select id="groupSelect" onchange="onGroupChange()"></select>
+          </div>
+
+          <div class="cascade-field">
+            <label for="kindSelect">Sub-Category / Asset Type</label>
+            <select id="kindSelect" onchange="renderListings()"></select>
+          </div>
+
+          <div class="cascade-field" id="powerFieldWrap">
+            <label for="powerSelect">Electric / Non-Electric / Fuel</label>
+            <select id="powerSelect" onchange="renderListings()">
+              <option value="all">All Power &amp; Fuel Types</option>
+              <option value="power:electric">Electric</option>
+              <option value="power:non_electric">Non-Electric</option>
+              <option value="fuel:petrol">Petrol</option>
+              <option value="fuel:diesel">Diesel</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" id="searchInput" placeholder="Search any location in Bengaluru, area, bank, vehicle..." onkeyup="renderListings()" />
+        <select id="budgetFilter" onchange="renderListings()">
+          <option value="all">Any Reserve Price</option>
+          <option value="200000">Up to &#8377;2 Lakh</option>
+          <option value="1500000">Up to &#8377;15 Lakh</option>
+          <option value="25000000">Up to &#8377;2.5 Crore</option>
+        </select>
+        <select id="watchlistOnlyFilter" onchange="renderListings()">
+          <option value="all">All Listings</option>
+          <option value="saved">Saved Watchlist Only</option>
+        </select>
+      </div>
+
+      <div id="listingsContainer"></div>
+    </div>
+
+    <div class="card" id="auth-kyc">
+      <h2>Buyer Sign-In (OTP), PAN &amp; Face Verification</h2>
+      <div class="form-grid">
+        <div>
+          <div class="form-group">
+            <label for="mobileInput">Registered Mobile Number</label>
+            <div class="inline-row">
+              <input type="tel" id="mobileInput" placeholder="10-digit mobile number" />
+              <button type="button" class="btn btn-navy" onclick="sendOtp()">Send OTP</button>
+            </div>
+          </div>
+          <div class="form-group hidden" id="otpBox">
+            <label for="otpInput">Enter 6-Digit OTP</label>
+            <div class="inline-row">
+              <input type="text" id="otpInput" maxlength="6" placeholder="6-digit OTP" />
+              <button type="button" class="btn" onclick="verifyOtp()">Verify &amp; Login</button>
+            </div>
+          </div>
+          <div id="otpMsg" class="banner hidden"></div>
+        </div>
+
+        <div>
+          <div class="form-group">
+            <label for="panInput">PAN Number</label>
+            <input type="text" id="panInput" maxlength="10" placeholder="e.g. ABCDE1234F" style="text-transform:uppercase;" />
+          </div>
+          <div class="form-group">
+            <label for="faceFile">Clear Face Verification Photo (Click preview to zoom)</label>
+            <input type="file" id="faceFile" accept="image/*" capture="user" onchange="handleFaceSelect(event)" />
+          </div>
+          <div class="inline-row" style="margin-bottom:8px;">
+            <img id="facePreview" class="hidden" alt="Face preview" onclick="openZoom(this.src)" style="width:82px; height:82px; object-fit:cover; border-radius:8px; border:1px solid #93c5fd; cursor:zoom-in;" />
+            <button type="button" class="btn" onclick="submitKyc()">Save PAN &amp; Face KYC</button>
+          </div>
+          <div id="kycMsg" class="banner hidden"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="add-listing">
+      <h2>Add New Auction Listing</h2>
+      <form onsubmit="submitListing(event)">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Notice ID *</label>
+            <input type="text" id="newCode" required placeholder="e.g. BLR-2W-305" />
+          </div>
+          <div class="form-group">
+            <label>Bank / Institution *</label>
+            <input type="text" id="newBank" required placeholder="e.g. SBI / Canara / HDFC" />
+          </div>
+          <div class="form-group">
+            <label>Moveable / Non-Moveable *</label>
+            <select id="newMoveType" onchange="syncAddFormOptions()">
+              <option value="moveable">Moveable</option>
+              <option value="non_moveable">Non-Moveable</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Asset Group *</label>
+            <select id="newWheelGroup" onchange="syncAddFormOptions()"></select>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Sub-Category / Type *</label>
+            <select id="newItemKind"></select>
+          </div>
+          <div class="form-group">
+            <label>Electric / Non-Electric</label>
+            <select id="newPowerType">
+              <option value="non_electric">Non-Electric</option>
+              <option value="electric">Electric</option>
+              <option value="na">Not Applicable (Immovable / Other)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Fuel Type</label>
+            <select id="newFuelType">
+              <option value="petrol">Petrol</option>
+              <option value="diesel">Diesel</option>
+              <option value="electric">Electric</option>
+              <option value="na">Not Applicable</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Bengaluru Direction (N / E / S / W)</label>
+            <select id="newZone">
+              <option value="NORTH">NORTH</option>
+              <option value="EAST">EAST</option>
+              <option value="SOUTH">SOUTH</option>
+              <option value="WEST">WEST</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Title *</label>
+            <input type="text" id="newTitle" required placeholder="e.g. Scooty / Bike / Car / Flat / Plot" />
+          </div>
+          <div class="form-group">
+            <label>Locality / Area in Bengaluru *</label>
+            <input type="text" id="newArea" required placeholder="e.g. jayanagar bengaluru south" />
+          </div>
+          <div class="form-group">
+            <label>Specs Summary *</label>
+            <input type="text" id="newSpecs" required placeholder="Make/model, reg no, year, or area/possession" />
+          </div>
+          <div class="form-group">
+            <label>Exact Location / Yard in Bengaluru *</label>
+            <input type="text" id="newYard" required placeholder="e.g. Jayanagar / Bannerghatta Rd, Bengaluru" />
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Reserve Price (&#8377;) *</label>
+            <input type="number" id="newBasePrice" required placeholder="e.g. 55000" />
+          </div>
+          <div class="form-group">
+            <label>EMD Amount (&#8377;) *</label>
+            <input type="number" id="newEmd" required placeholder="e.g. 5500" />
+          </div>
+          <div class="form-group">
+            <label>Apply By *</label>
+            <input type="text" id="newApplyBy" required placeholder="25 Dec 2026" />
+          </div>
+          <div class="form-group">
+            <label>Auction Date *</label>
+            <input type="text" id="newAuctionDate" required placeholder="27 Dec 2026" />
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Photo Link 1 (Optional — leave blank for none)</label>
+            <input type="text" id="newImg1" placeholder="Leave blank if no image link" />
+          </div>
+          <div class="form-group">
+            <label>Photo Link 2 (Optional — leave blank for none)</label>
+            <input type="text" id="newImg2" placeholder="Leave blank if no second image" />
+          </div>
+          <div class="form-group">
+            <label>Video Link (Optional — leave blank for none)</label>
+            <input type="text" id="newVideo" placeholder="Leave blank if no video link" />
+          </div>
+        </div>
+        <button type="submit" class="btn">Publish Listing</button>
+      </form>
+      <div id="addListingMsg" class="banner hidden"></div>
+    </div>
+
+    <div class="card" id="subscriptions">
+      <h2>Membership Plans &amp; Payment Checkout</h2>
+      <div class="plans-grid">
+        <div class="plan-card">
+          <div>
+            <span class="badge badge-sky">Starter</span>
+            <h3 style="margin:6px 0;">Basic Buyer</h3>
+            <div class="prop-price">&#8377;999 / mo</div>
+            <p style="font-size:13px; color:var(--muted);">Vehicle &amp; property auction alerts and reserve details.</p>
+          </div>
+          <button type="button" class="btn btn-navy" onclick="payOrder('Subscription: Basic Buyer', 999)">Pay &#8377;999</button>
+        </div>
+        <div class="plan-card featured">
+          <div>
+            <span class="badge badge-blue">Popular</span>
+            <h3 style="margin:6px 0;">Pro Auction Pass</h3>
+            <div class="prop-price">&#8377;2,499 / mo</div>
+            <p style="font-size:13px; color:var(--muted);">Yard &amp; property location access, live bidding &amp; priority alerts.</p>
+          </div>
+          <button type="button" class="btn" onclick="payOrder('Subscription: Pro Auction Pass', 2499)">Pay &#8377;2,499</button>
+        </div>
+        <div class="plan-card">
+          <div>
+            <span class="badge badge-indigo">Annual</span>
+            <h3 style="margin:6px 0;">Investor Annual</h3>
+            <div class="prop-price">&#8377;19,999 / yr</div>
+            <p style="font-size:13px; color:var(--muted);">Full Bengaluru auction access &amp; follow-up desk.</p>
+          </div>
+          <button type="button" class="btn" onclick="payOrder('Subscription: Investor Annual', 19999)">Pay &#8377;19,999</button>
+        </div>
+      </div>
+      <div style="margin-top:14px; border-top:1px solid var(--border); padding-top:12px;">
+        <div class="inline-row">
+          <select id="feeSelect" style="flex:1; padding:9px 10px; border:1px solid #cbd5e1; border-radius:6px;">
+            <option value="Registration Fee|5000">Auction Registration Fee &mdash; &#8377;5,000</option>
+            <option value="EMD Booking Deposit|100000">EMD / Booking Deposit &mdash; &#8377;1,00,000</option>
+          </select>
+          <select id="payMethod" style="padding:9px 10px; border:1px solid #cbd5e1; border-radius:6px;">
+            <option value="UPI / QR">UPI / QR</option>
+            <option value="Net Banking">Net Banking</option>
+            <option value="Card">Debit / Credit Card</option>
+          </select>
+          <button type="button" class="btn" onclick="paySelectedFee()">Process Payment</button>
+        </div>
+        <div id="payMsg" class="banner hidden"></div>
+      </div>
+    </div>
+
+    <div class="card" id="leads">
+      <h2>Buyer Enquiries &amp; Follow-Up Tracker</h2>
+      <form onsubmit="submitLead(event)">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="leadName">Buyer Name *</label>
+            <input type="text" id="leadName" required placeholder="Full name" />
+          </div>
+          <div class="form-group">
+            <label for="leadPhone">Mobile Number *</label>
+            <input type="tel" id="leadPhone" required placeholder="10-digit mobile" />
+          </div>
+          <div class="form-group">
+            <label for="leadEmail">Email</label>
+            <input type="email" id="leadEmail" placeholder="buyer@example.com" />
+          </div>
+          <div class="form-group">
+            <label for="leadSource">Lead Source</label>
+            <select id="leadSource">
+              <option value="Direct Website">Direct Website</option>
+              <option value="WhatsApp">WhatsApp</option>
+              <option value="Search">Search</option>
+              <option value="Referral">Referral</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="leadNote">Requirement / Notes</label>
+          <textarea id="leadNote" rows="2" placeholder="Interested in 2-wheeler, 4-wheeler, commercial vehicle, immovable property, or other assets..."></textarea>
+        </div>
+        <button type="submit" class="btn">Save Enquiry</button>
+      </form>
+      <div id="leadMsg" class="banner hidden"></div>
+
+      <h3 style="margin-top:18px; font-size:16px;">Captured Leads &amp; Follow-Up Status</h3>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Mobile</th>
+              <th>Source</th>
+              <th>Notes</th>
+              <th>Follow-Up Status</th>
+            </tr>
+          </thead>
+          <tbody id="leadsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <div id="zoomModal" class="modal hidden" onclick="this.classList.add('hidden')">
+    <img id="zoomImg" src="" alt="High-resolution preview" />
+  </div>
+
+  <script>
+    const GROUP_OPTIONS = {
+      all: [
+        ["all", "All Asset Groups"],
+        ["2_wheeler", "Two-Wheelers"],
+        ["4_wheeler", "Four-Wheelers (Passenger)"],
+        ["commercial_heavy", "Commercial & Heavy Vehicles"],
+        ["residential", "Residential"],
+        ["commercial_land", "Commercial & Land"],
+        ["other_assets", "Other Bank Auction Assets"]
+      ],
+      moveable: [
+        ["all", "All Moveable Groups"],
+        ["2_wheeler", "Two-Wheelers"],
+        ["4_wheeler", "Four-Wheelers (Passenger)"],
+        ["commercial_heavy", "Commercial & Heavy Vehicles"],
+        ["other_assets", "Other Bank Auction Assets"]
+      ],
+      non_moveable: [
+        ["all", "All Immovable Groups"],
+        ["residential", "Residential"],
+        ["commercial_land", "Commercial & Land"]
+      ]
+    };
+
+    const KIND_OPTIONS = {
+      "2_wheeler": [
+        ["all", "All Two-Wheelers"],
+        ["commuter_bike", "Commuter Bikes"],
+        ["sports_cruiser", "Sports / Cruiser Motorcycles"],
+        ["scooty", "Gearless Scooters / Scooties"],
+        ["electric_2w", "Electric Two-Wheelers"]
+      ],
+      "4_wheeler": [
+        ["all", "All Four-Wheelers"],
+        ["hatchback", "Hatchbacks"],
+        ["sedan", "Sedans"],
+        ["suv_muv", "SUVs / MUVs"],
+        ["luxury_car", "Luxury Cars"],
+        ["fleet_taxi", "Fleet / Taxi Cars"]
+      ],
+      "commercial_heavy": [
+        ["all", "All Commercial & Heavy"],
+        ["delivery_van", "Delivery Vans"],
+        ["goods_pickup", "Light Commercial Goods Carriers / Pickups"],
+        ["lorry_truck", "Trucks / Lorries"],
+        ["bus", "Buses"],
+        ["construction_earthmoving", "Construction / Earthmoving Vehicles"]
+      ],
+      "residential": [
+        ["all", "All Residential"],
+        ["flat_apartment", "Flats / Apartments"],
+        ["individual_house", "Individual Houses / Bungalows / G+2"],
+        ["residential_plot", "Residential Sites / Plots"],
+        ["farm_villa", "Farm Houses / Villas"]
+      ],
+      "commercial_land": [
+        ["all", "All Commercial & Land"],
+        ["office_space", "Office Spaces"],
+        ["retail_shop", "Retail Shops / Showrooms"],
+        ["commercial_building", "Commercial Buildings"],
+        ["industrial_shed", "Industrial Plots / Sheds"],
+        ["agri_vacant_land", "Agricultural / Vacant Land"]
+      ],
+      "other_assets": [
+        ["all", "All Other Assets"],
+        ["plant_machinery", "Plant & Machinery / Equipment"],
+        ["gold_valuables", "Gold / Movable Valuables"]
+      ]
+    };
+
+    const KIND_LABELS = {
+      commuter_bike: "Commuter Bike",
+      sports_cruiser: "Sports / Cruiser Motorcycle",
+      scooty: "Gearless Scooter / Scooty",
+      electric_2w: "Electric Two-Wheeler",
+      hatchback: "Hatchback",
+      sedan: "Sedan",
+      suv_muv: "SUV / MUV",
+      luxury_car: "Luxury Car",
+      fleet_taxi: "Fleet / Taxi Car",
+      delivery_van: "Delivery Van",
+      goods_pickup: "LCV / Pickup",
+      lorry_truck: "Truck / Lorry",
+      bus: "Bus",
+      construction_earthmoving: "Construction / Earthmoving",
+      flat_apartment: "Flat / Apartment",
+      individual_house: "Individual House / G+2",
+      residential_plot: "Residential Site / Plot",
+      farm_villa: "Farm House / Villa",
+      office_space: "Office Space",
+      retail_shop: "Retail Shop / Showroom",
+      commercial_building: "Commercial Building",
+      industrial_shed: "Industrial Plot / Shed",
+      agri_vacant_land: "Agricultural / Vacant Land",
+      plant_machinery: "Plant & Machinery / Equipment",
+      gold_valuables: "Gold / Movable Valuables"
+    };
+
+    const IMMOVABLE_GROUPS = new Set(["residential", "commercial_land"]);
+    const IMMOVABLE_KINDS = new Set([
+      "flat_apartment", "individual_house", "residential_plot", "farm_villa",
+      "office_space", "retail_shop", "commercial_building", "industrial_shed", "agri_vacant_land"
+    ]);
+    const VEHICLE_KINDS = new Set([
+      "commuter_bike", "sports_cruiser", "scooty", "electric_2w",
+      "hatchback", "sedan", "suv_muv", "luxury_car", "fleet_taxi",
+      "delivery_van", "goods_pickup", "lorry_truck", "bus", "construction_earthmoving"
+    ]);
+
+    let allListings = [];
+    let savedIds = new Set();
+    let currentUser = null;
+    let accessToken = "";
+    let faceImageBase64 = "";
+    let selectedZone = "all";
+
+    function formatINR(num) {
+      return "\u20B9" + Number(num || 0).toLocaleString("en-IN");
+    }
+
+    function authHeaders(extra = {}) {
+      const headers = { "Content-Type": "application/json", ...extra };
+      if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
+      return headers;
+    }
+
+    function showMsg(id, text, ok) {
+      const el = document.getElementById(id);
+      el.className = "banner " + (ok ? "ok" : "err");
+      el.textContent = text;
+    }
+
+    function openZoom(src) {
+      document.getElementById("zoomImg").src = src;
+      document.getElementById("zoomModal").classList.remove("hidden");
+    }
+
+    function inferMoveType(item) {
+      if (item.move_type === "moveable" || item.move_type === "non_moveable") {
+        if (item.move_type === "non_moveable" && VEHICLE_KINDS.has(item.item_kind)) return "moveable";
+        return item.move_type;
+      }
+      if (IMMOVABLE_GROUPS.has(item.wheel_group) || IMMOVABLE_KINDS.has(item.item_kind)) return "non_moveable";
+      return "moveable";
+    }
+
+    function normalizeSeededListings(items) {
+      return items.map(item => {
+        const code = (item.notice_code || "").toUpperCase();
+        const locText = item.location_or_yard || item.exact_address || item.public_area || "";
+        const text = `${item.title || ""} ${locText} ${item.area || ""}`.toLowerCase();
+        const isSwaghat = code === "BLR-PROP-101" || text.includes("swaghat layout") || text.includes("vidyaranyapura");
+
+        let move_type = inferMoveType(item);
+        let wheel_group = item.wheel_group || item.asset_group || "";
+        let item_kind = item.item_kind || "";
+
+        if (isSwaghat) {
+          move_type = "non_moveable";
+          wheel_group = "residential";
+          item_kind = "individual_house";
+        } else if (code === "BLR-PROP-102" || text.includes("3 bhk apartment") || text.includes("whitefield")) {
+          move_type = "non_moveable";
+          wheel_group = "residential";
+          item_kind = "flat_apartment";
+        }
+
+        return {
+          ...item,
+          location_or_yard: locText,
+          area: item.area || item.public_area || "",
+          move_type,
+          wheel_group,
+          item_kind,
+         img1: isSwaghat ? (item.img1 || "/public/swaghat-1.jpeg") : (item.img1 || ""),
+          img2: isSwaghat ? (item.img2 || "/public/swaghat-2.jpeg") : (item.img2 || ""),
+          video: isSwaghat ? (item.video || "/public/swaghat-video.jpeg") : (item.video || "")
+        };
+      });
+    }
+
+    function toggleZone(zone, btn) {
+      const isSame = selectedZone === zone;
+      document.querySelectorAll(".dir-btn").forEach(b => b.classList.remove("active"));
+      if (isSame) {
+        selectedZone = "all";
+        document.getElementById("zoneFilter").value = "all";
+      } else {
+        selectedZone = zone;
+        document.getElementById("zoneFilter").value = zone;
+        btn.classList.add("active");
+      }
+      renderListings();
+      document.getElementById("catalog").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function syncCompassFromDropdown() {
+      const z = document.getElementById("zoneFilter").value;
+      selectedZone = z;
+      document.querySelectorAll(".dir-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.textContent.trim() === z);
+      });
+    }
+
+    function populateLocalityOptions() {
+      const locSel = document.getElementById("localityFilter");
+      const currentVal = locSel.value;
+      const areas = new Set();
+      allListings.forEach(item => {
+        if (item.location_or_yard && item.location_or_yard.trim()) {
+          areas.add(item.location_or_yard.trim());
+        }
+      });
+      locSel.innerHTML = `<option value="all">Any Location in Bengaluru</option>` +
+        Array.from(areas).sort().map(loc => `<option value="${loc.toLowerCase()}">${loc}</option>`).join("");
+      if ([...locSel.options].some(o => o.value === currentVal)) {
+        locSel.value = currentVal;
+      }
+    }
+
+    function onMoveChange() {
+      const moveVal = document.getElementById("moveSelect").value;
+      const groupSel = document.getElementById("groupSelect");
+      const groups = GROUP_OPTIONS[moveVal] || GROUP_OPTIONS.all;
+      groupSel.innerHTML = groups.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+      onGroupChange();
+    }
+
+    function onGroupChange() {
+      const moveVal = document.getElementById("moveSelect").value;
+      const groupVal = document.getElementById("groupSelect").value;
+      const kindSel = document.getElementById("kindSelect");
+
+      let kinds = [["all", "All Sub-Categories"]];
+      if (KIND_OPTIONS[groupVal]) {
+        kinds = KIND_OPTIONS[groupVal];
+      } else if (moveVal === "non_moveable") {
+        kinds = [["all", "All Immovable Items"], ...KIND_OPTIONS.residential.slice(1), ...KIND_OPTIONS.commercial_land.slice(1)];
+      } else if (moveVal === "moveable") {
+        kinds = [
+          ["all", "All Moveable Items"],
+          ...KIND_OPTIONS["2_wheeler"].slice(1),
+          ...KIND_OPTIONS["4_wheeler"].slice(1),
+          ...KIND_OPTIONS.commercial_heavy.slice(1),
+          ...KIND_OPTIONS.other_assets.slice(1)
+        ];
+      } else {
+        kinds = [["all", "All Sub-Categories"], ...Object.values(KIND_OPTIONS).flatMap(arr => arr.slice(1))];
+      }
+      kindSel.innerHTML = kinds.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+
+      const showPower = ["2_wheeler", "4_wheeler", "commercial_heavy"].includes(groupVal) || moveVal === "moveable";
+      document.getElementById("powerFieldWrap").classList.toggle("hidden", !showPower);
+      if (!showPower) document.getElementById("powerSelect").value = "all";
+
+      renderListings();
+    }
+
+    function resetCascadeFilters() {
+      selectedZone = "all";
+      document.querySelectorAll(".dir-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("zoneFilter").value = "all";
+      document.getElementById("localityFilter").value = "all";
+      document.getElementById("moveSelect").value = "all";
+      document.getElementById("powerSelect").value = "all";
+      document.getElementById("searchInput").value = "";
+      document.getElementById("budgetFilter").value = "all";
+      document.getElementById("watchlistOnlyFilter").value = "all";
+      onMoveChange();
+    }
+
+    function syncAddFormOptions() {
+      const move = document.getElementById("newMoveType").value;
+      const wgSel = document.getElementById("newWheelGroup");
+      const wgList = move === "moveable"
+        ? [
+            ["2_wheeler", "Two-Wheelers"],
+            ["4_wheeler", "Four-Wheelers (Passenger)"],
+            ["commercial_heavy", "Commercial & Heavy Vehicles"],
+            ["other_assets", "Other Bank Auction Assets"]
+          ]
+        : [
+            ["residential", "Residential"],
+            ["commercial_land", "Commercial & Land"]
+          ];
+      wgSel.innerHTML = wgList.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+
+      const kindSel = document.getElementById("newItemKind");
+      const kindList = (KIND_OPTIONS[wgSel.value] || []).filter(([v]) => v !== "all");
+      kindSel.innerHTML = kindList.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+    }
+
+    async function loadInitialData() {
+      const [listRes, leadsRes, statsRes] = await Promise.all([
+        fetch("/api/listings", { headers: authHeaders() }),
+        fetch("/api/enquiries", { headers: authHeaders() }),
+        fetch("/api/stats")
+      ]);
+      if (listRes.ok) {
+        const rawListings = await listRes.json();
+        allListings = normalizeSeededListings(rawListings);
+        document.getElementById("propCount").textContent = allListings.length;
+        populateLocalityOptions();
+        renderListings();
+      }
+      if (leadsRes.ok) {
+        renderLeads(await leadsRes.json());
+      }
+      if (statsRes.ok) {
+        const stats = await statsRes.json();
+        document.getElementById("leadCount").textContent = stats.enquiries_count;
+      }
+    }
+
+    async function loadWatchlist() {
+      if (!currentUser) return;
+      const res = await fetch(`/api/watchlist/${currentUser.mobile}`, { headers: authHeaders() });
+      if (res.ok) {
+        savedIds = new Set(await res.json());
+        document.getElementById("watchlistCountText").textContent = `Saved: ${savedIds.size} listings`;
+        renderListings();
+      }
+    }
+
+    async function toggleSave(listingId) {
+      if (!currentUser) return alert("Please complete OTP login first to save listings.");
+      const res = await fetch("/api/watchlist/toggle", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ mobile: currentUser.mobile, listing_id: listingId })
+      });
+      if (res.ok) loadWatchlist();
+    }
+
+    async function loadBidHistory(listingId) {
+      const res = await fetch(`/api/bids/${listingId}`, { headers: authHeaders() });
+      const box = document.getElementById(`history-${listingId}`);
+      if (!res.ok || !box) return;
+      const rows = await res.json();
+      if (!rows.length) {
+        box.innerHTML = `<span style="font-size:12px; color:#64748b;">No bids placed yet.</span>`;
+        return;
+      }
+      box.innerHTML = `<div style="font-size:12px; color:#1e293b; margin-top:6px;"><strong>Recent Bids:</strong> ${
+        rows.map(r => `${formatINR(r.amount)} (${r.bidder})`).join(" &bull; ")
+      }</div>`;
+    }
+
+    function renderListings() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const zoneVal = document.getElementById("zoneFilter").value;
+      const locVal = document.getElementById("localityFilter").value;
+      const activeZone = zoneVal !== "all" ? zoneVal : selectedZone;
+      const moveVal = document.getElementById("moveSelect").value;
+      const groupVal = document.getElementById("groupSelect").value;
+      const kindVal = document.getElementById("kindSelect").value;
+      const powerVal = document.getElementById("powerSelect").value;
+      const budget = document.getElementById("budgetFilter").value;
+      const watchOnly = document.getElementById("watchlistOnlyFilter").value === "saved";
+
+      const filtered = allListings.filter(item => {
+        const itemMove = inferMoveType(item);
+        const itemGroup = item.wheel_group || "";
+        const itemKind = item.item_kind || "";
+        const itemPower = item.power_type || "";
+        const itemFuel = item.fuel_type || "";
+        const itemZone = (item.zone || "").toUpperCase();
+        const basePrice = Number(item.base_price || 0);
+        const itemLocText = `${item.location_or_yard || ""} ${item.area || ""} ${item.title || ""}`.toLowerCase();
+
+        const matchQ = !q ||
+          (item.title || "").toLowerCase().includes(q) ||
+          (item.area || "").toLowerCase().includes(q) ||
+          (item.location_or_yard || "").toLowerCase().includes(q) ||
+          (item.bank_name || "").toLowerCase().includes(q) ||
+          (item.specs_summary || "").toLowerCase().includes(q);
+        const matchZone = activeZone === "all" || itemZone === activeZone;
+        const matchLoc = locVal === "all" || itemLocText.includes(locVal);
+        const matchMove = moveVal === "all" || itemMove === moveVal;
+        const matchGroup = groupVal === "all" || itemGroup === groupVal;
+        const matchKind = kindVal === "all" || itemKind === kindVal;
+
+        let matchPower = true;
+        if (powerVal.startsWith("power:")) matchPower = itemPower === powerVal.split(":")[1];
+        if (powerVal.startsWith("fuel:")) matchPower = itemFuel === powerVal.split(":")[1];
+
+        const matchBudget = budget === "all" || basePrice <= Number(budget);
+        const matchWatch = !watchOnly || savedIds.has(item.id);
+        return matchQ && matchZone && matchLoc && matchMove && matchGroup && matchKind && matchPower && matchBudget && matchWatch;
+      });
+
+      const container = document.getElementById("listingsContainer");
+      if (!filtered.length) {
+        container.innerHTML = `<p style="color:#64748b;">No matching listings found for the selected category/filter.</p>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const isSaved = savedIds.has(item.id);
+        const inc = Number(item.min_increment || 5000);
+        const highest = Number(item.highest_bid || item.base_price || 0);
+        const minBid = highest + inc;
+        const itemMove = inferMoveType(item);
+        const moveLabel = itemMove === "moveable" ? "Moveable" : "Non-Moveable";
+        const kindLabel = KIND_LABELS[item.item_kind] || item.specs_summary || "";
+        const powerLabel = item.power_type === "electric"
+          ? "Electric"
+          : (item.fuel_type && item.fuel_type !== "na" && item.fuel_type.trim() !== "" ? `Non-Electric (${item.fuel_type})` : "");
+
+        const img1 = (item.img1 || "").trim();
+        const img2 = (item.img2 || "").trim();
+        const vid = (item.video || "").trim();
+        const hasMedia = Boolean(img1 || img2 || vid);
+
+        return `
+          <div class="prop-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div>
+                <span class="badge badge-blue">${moveLabel}</span>
+                ${kindLabel ? `<span class="badge badge-sky">${kindLabel}</span>` : ""}
+                ${powerLabel ? `<span class="badge badge-indigo">${powerLabel}</span>` : ""}
+                <span style="font-size:12px; color:#64748b;">${item.zone ? "Bengaluru " + item.zone + " &bull; " : ""}${item.bank_name || "Bank"} &bull; ${item.notice_code || ("BLR-" + item.id)}</span>
+              </div>
+              <button type="button" class="btn btn-sm ${isSaved ? "btn" : "btn-navy"}" onclick="toggleSave(${item.id})">${isSaved ? "Saved" : "Save Listing"}</button>
+            </div>
+
+            <h3 style="margin:6px 0;">${item.title}</h3>
+            <div class="prop-price">
+              Highest Bid: <span id="bid-${item.id}">${formatINR(highest)}</span>
+              <span style="font-size:13px; color:#64748b; font-weight:normal;">(Reserve: ${formatINR(item.base_price)} &bull; EMD: ${formatINR(item.emd_amount)} &bull; Min Increment: +${formatINR(inc)})</span>
+            </div>
+
+            <div class="prop-meta">
+              <div><strong>Specs:</strong> ${item.specs_summary || "-"}</div>
+              <div><strong>Location / Yard:</strong> ${item.location_or_yard || "-"}</div>
+              <div><strong>Apply By:</strong> ${item.apply_by || "-"}</div>
+              <div><strong>Auction Date:</strong> ${item.auction_date || "-"}</div>
+            </div>
+            <div class="legal-note">Status: ${item.status || "Live Bidding"} &bull; SARFAESI / DRT As-is-where-is basis &bull; Verify notice &amp; documents before bidding</div>
+
+            ${hasMedia ? `
+              <div class="gallery">
+                ${img1 ? `<div class="media-box"><img src="${img1}" alt="Photo 1" onclick="openZoom('${img1}')" /><div class="media-caption">Photo 1 (Click to Zoom)</div></div>` : ""}
+                ${img2 ? `<div class="media-box"><img src="${img2}" alt="Photo 2" onclick="openZoom('${img2}')" /><div class="media-caption">Photo 2 (Click to Zoom)</div></div>` : ""}
+                ${vid ? `<div class="media-box"><video controls preload="metadata"><source src="${vid}" type="video/mp4" /></video><div class="media-caption">Walkthrough Video</div></div>` : ""}
+              </div>
+            ` : ""}
+
+            <div class="inline-row" style="margin-top:8px;">
+              <input type="number" id="bidInput-${item.id}" value="${minBid}" min="${minBid}" step="${inc}" />
+              <button type="button" class="btn" onclick="placeBid(${item.id})">Place Bid</button>
+              <button type="button" class="btn btn-sm btn-navy" onclick="loadBidHistory(${item.id})">View Bid Log</button>
+            </div>
+            <div id="history-${item.id}"></div>
+            <div id="bidMsg-${item.id}" class="banner hidden"></div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function sendOtp() {
+      const mobile = document.getElementById("mobileInput").value.trim();
+      const res = await fetch("/api/auth/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mobile })
+      });
+      const data = await res.json();
+      if (!res.ok) return showMsg("otpMsg", data.detail || "Enter a valid 10-digit mobile.", false);
+      document.getElementById("otpBox").classList.remove("hidden");
+      showMsg("otpMsg", `OTP generated for ${mobile}. Demo OTP: ${data.demo_otp}`, true);
+    }
+
+    async function verifyOtp() {
+      const mobile = document.getElementById("mobileInput").value.trim();
+      const otp_code = document.getElementById("otpInput").value.trim();
+      const res = await fetch("/api/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mobile, otp_code })
+      });
+      const data = await res.json();
+      if (!res.ok) return showMsg("otpMsg", data.detail || "Invalid OTP.", false);
+      currentUser = data;
+      if (data.access_token) accessToken = data.access_token;
+      document.getElementById("sessionStatus").textContent = "Verified: " + data.mobile;
+      document.getElementById("kycBadgeText").textContent = "KYC: " + (data.kyc_status || "pending");
+      showMsg("otpMsg", "OTP verified! You are logged in.", true);
+      loadInitialData();
+      loadWatchlist();
+    }
+
+    function handleFaceSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        faceImageBase64 = e.target.result;
+        const img = document.getElementById("facePreview");
+        img.src = faceImageBase64;
+        img.classList.remove("hidden");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function submitKyc() {
+      if (!currentUser) return showMsg("kycMsg", "Please complete OTP login first.", false);
+      const pan_number = document.getElementById("panInput").value.trim().toUpperCase();
+      if (!faceImageBase64) return showMsg("kycMsg", "Please select a clear face photo.", false);
+
+      const res = await fetch("/api/kyc/submit", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ mobile: currentUser.mobile, pan_number, face_image_base64: faceImageBase64 })
+      });
+      const data = await res.json();
+      if (!res.ok) return showMsg("kycMsg", data.detail || "KYC failed.", false);
+      document.getElementById("kycBadgeText").textContent = "KYC: " + data.status;
+      showMsg("kycMsg", `PAN ${data.pan_number} and face photo saved.`, true);
+    }
+
+    async function placeBid(listingId) {
+      if (!currentUser) return showMsg(`bidMsg-${listingId}`, "Please complete OTP login first.", false);
+      const amount = Number(document.getElementById(`bidInput-${listingId}`).value);
+      const res = await fetch("/api/bids", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ listing_id: listingId, bidder_mobile: currentUser.mobile, amount })
+      });
+      const data = await res.json();
+      if (!res.ok) return showMsg(`bidMsg-${listingId}`, data.detail || "Bid rejected.", false);
+      showMsg(`bidMsg-${listingId}`, "Bid accepted: " + formatINR(data.highest_bid), true);
+      loadInitialData();
+      loadBidHistory(listingId);
+    }
+
+    async function submitListing(event) {
+      event.preventDefault();
+      const payload = {
+        notice_code: document.getElementById("newCode").value.trim(),
+        bank_name: document.getElementById("newBank").value.trim(),
+        title: document.getElementById("newTitle").value.trim(),
+        zone: document.getElementById("newZone").value,
+        area: document.getElementById("newArea").value.trim(),
+        move_type: document.getElementById("newMoveType").value,
+        wheel_group: document.getElementById("newWheelGroup").value,
+        item_kind: document.getElementById("newItemKind").value,
+        power_type: document.getElementById("newPowerType").value,
+        fuel_type: document.getElementById("newFuelType").value,
+        specs_summary: document.getElementById("newSpecs").value.trim(),
+        location_or_yard: document.getElementById("newYard").value.trim(),
+        base_price: Number(document.getElementById("newBasePrice").value),
+        emd_amount: Number(document.getElementById("newEmd").value),
+        min_increment: 5000,
+        apply_by: document.getElementById("newApplyBy").value.trim(),
+        auction_date: document.getElementById("newAuctionDate").value.trim(),
+        img1: document.getElementById("newImg1").value.trim(),
+        img2: document.getElementById("newImg2").value.trim(),
+        video: document.getElementById("newVideo").value.trim()
+      };
+      const res = await fetch("/api/listings", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) return showMsg("addListingMsg", data.detail || "Could not create listing.", false);
+      showMsg("addListingMsg", `Listing #${data.id} published!`, true);
+      event.target.reset();
+      syncAddFormOptions();
+      loadInitialData();
+    }
+
+    async function payOrder(purpose, amountInr) {
+      if (!currentUser) return showMsg("payMsg", "Please verify OTP login first.", false);
+      const method = document.getElementById("payMethod").value;
+      const res = await fetch("/api/payments/create-order", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ mobile: currentUser.mobile, purpose, amount_inr: amountInr, method })
+      });
+      const data = await res.json();
+      if (!res.ok) return showMsg("payMsg", data.detail || "Payment error.", false);
+      showMsg("payMsg", `Order ${data.order_id} recorded (${formatINR(data.amount_inr)}).`, true);
+    }
+
+    function paySelectedFee() {
+      const [purpose, amount] = document.getElementById("feeSelect").value.split("|");
+      payOrder(purpose, Number(amount));
+    }
+
+    async function submitLead(event) {
+      event.preventDefault();
+      const payload = {
+        listing_id: 1,
+        buyer_name: document.getElementById("leadName").value.trim(),
+        buyer_phone: document.getElementById("leadPhone").value.trim(),
+        buyer_email: document.getElementById("leadEmail").value.trim(),
+        lead_source: document.getElementById("leadSource").value,
+        note: document.getElementById("leadNote").value.trim()
+      };
+      const res = await fetch("/api/enquiries", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) return showMsg("leadMsg", "Could not save enquiry.", false);
+      showMsg("leadMsg", "Enquiry saved to tracker.", true);
+      event.target.reset();
+      loadInitialData();
+    }
+
+    function renderLeads(leads) {
+      document.getElementById("leadCount").textContent = leads.length;
+      document.getElementById("leadsTableBody").innerHTML = leads.map(l => `
+        <tr>
+          <td>${l.buyer_name}</td>
+          <td>${l.buyer_phone}</td>
+          <td>${l.lead_source || "Direct"}</td>
+          <td>${l.note || "-"}</td>
+          <td>
+            <select onchange="updateLeadStatus(${l.id}, this.value)">
+              ${["New", "Contacted", "Site Visit Scheduled", "Closed"].map(s =>
+                `<option value="${s}" ${l.follow_up_status === s ? "selected" : ""}>${s}</option>`
+              ).join("")}
+            </select>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function updateLeadStatus(id, status) {
+      await fetch(`/api/enquiries/${id}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({ follow_up_status: status })
+      });
+    }
+
+    function connectWebSocket() {
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+      ws.onmessage = event => {
+        const data = JSON.parse(event.data);
+        if (data.type === "visitor_count") {
+          document.getElementById("liveVisitors").textContent = data.count;
+        } else if (data.type === "bid_update") {
+          loadInitialData();
+          loadBidHistory(data.listing_id);
+        } else if (data.type === "new_enquiry") {
+          loadInitialData();
+        }
+      };
+      ws.onclose = () => setTimeout(connectWebSocket, 3000);
+    }
+
+    window.addEventListener("load", () => {
+      onMoveChange();
+      syncAddFormOptions();
+      loadInitialData();
+      connectWebSocket();
+    });
+  </script>
+</body>
+</html>
