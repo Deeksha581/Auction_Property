@@ -1,4 +1,4 @@
-"""
+﻿"""
 ForeclosureIndia.com — Real Sync Worker for BidBengaluru
 =========================================================
 Logs into https://foreclosureindia.com, scrapes all Bengaluru bank
@@ -30,6 +30,7 @@ import time
 from datetime import datetime, timezone
 from typing import Optional
 
+from pathlib import Path
 from server.config import settings
 from server.db import get_conn
 from server.routes.listings import _infer_zone_key
@@ -300,104 +301,18 @@ def _scrape_pages(page, base_url: str, category: str) -> list:
 
 def _extract_via_js(page, category: str) -> list:
     """
-    Use Playwright's evaluate() to run JavaScript in the browser and extract
-    listing data directly from the rendered DOM — bypasses BeautifulSoup
-    since the page is JS-rendered.
+    Load JS from extract_listings.js and run it in the browser via Playwright.
+    This avoids all Python string escape issues with regex patterns in JS.
     """
+    js_file = Path(__file__).parent / "extract_listings.js"
     try:
-        listings = page.evaluate("""
-            () => {
-                const results = [];
+        js_code = js_file.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        logger.error(f"JS file not found: {js_file}")
+        return []
 
-                // Each listing card: look for containers that have a price (₹)
-                // and a title link. ForeclosureIndia renders cards as <article>
-                // or <li> or <div> elements.
-                const containers = document.querySelectorAll(
-                    'article, li.listing, div.listing-item, ' +
-                    'div[class*="auction"], div[class*="listing"], ' +
-                    'section.listings > div, main li, .property-list > *'
-                );
-
-                containers.forEach(card => {
-                    const text = card.innerText || '';
-
-                    // Must contain a price
-                    if (!text.includes('₹') && !text.includes('Rs')) return;
-                    // Must contain auction date info
-                    if (!text.includes('Jan') && !text.includes('Feb') &&
-                        !text.includes('Mar') && !text.includes('Apr') &&
-                        !text.includes('May') && !text.includes('Jun') &&
-                        !text.includes('Jul') && !text.includes('Aug') &&
-                        !text.includes('Sep') && !text.includes('Oct') &&
-                        !text.includes('Nov') && !text.includes('Dec')) return;
-
-                    // Title: first heading or link — skip the date box text
-                    // The date box is a separate element (month + day number)
-                    // The title is the first meaningful text link
-                    const titleEl = card.querySelector('h2, h3, h4, a[href*="listing"], a[href*="auction"], .title');
-                    let title = titleEl ? titleEl.innerText.trim() : '';
-                    // Clean up: remove leading "Jan\n18" date artefacts
-                    title = title.replace(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\\s*\\d{0,2}\\s*/i, '').trim();
-                    if (!title || title.length < 4) return;
-
-                    // Bank name: second line of text, not title, not price, not date
-                    const paras = card.querySelectorAll('p, span, div');
-                    let bank = '';
-                    for (const p of paras) {
-                        const t = p.innerText.trim();
-                        if (t.length > 4 && t !== title &&
-                            !t.includes('₹') && !t.includes('Auction') &&
-                            !t.includes('Apply') && !t.startsWith('ID') &&
-                            !t.includes('Share') && !t.includes('EMD') &&
-                            !t.includes('Reserve')) {
-                            bank = t;
-                            break;
-                        }
-                    }
-
-                    // All prices on card
-                    const priceMatches = [...text.matchAll(/₹\\s*([\\d,]+(?:\\.\\d+)?)/g)];
-                    const prices = priceMatches
-                        .map(m => parseInt(m[1].replace(/,/g, '')))
-                        .filter(p => p > 0)
-                        .sort((a, b) => b - a);
-                    const basePrice = prices[0] || 0;
-                    const emd = prices.length > 1 ? prices[prices.length - 1] : Math.round(basePrice * 0.1);
-
-                    // Auction date: "Auction 18 Jan 2027"
-                    const auctionMatch = text.match(/Auction\\s+(\\d{1,2}\\s+\\w+\\s+\\d{4})/i);
-                    const auctionDate = auctionMatch ? auctionMatch[1] : '';
-
-                    // Apply by date
-                    const applyMatch = text.match(/Apply\\s+by\\s+(\\d{1,2}\\s+\\w+\\s+\\d{4})/i);
-                    const applyBy = applyMatch ? applyMatch[1] : auctionDate;
-
-                    // Listing ID
-                    const idMatch = text.match(/ID\\s+(\\d{5,})/);
-                    const listingId = idMatch ? idMatch[1] : '';
-
-                    // Link
-                    const linkEl = card.querySelector('a[href]');
-                    const href = linkEl ? linkEl.href : '';
-
-                    if (basePrice > 0) {
-                        results.push({
-                            title,
-                            bank,
-                            basePrice,
-                            emd,
-                            auctionDate,
-                            applyBy,
-                            listingId,
-                            href,
-                            fullText: text.substring(0, 300),
-                        });
-                    }
-                });
-
-                return results;
-            }
-        """)
+    try:
+        listings = page.evaluate(js_code)
     except Exception as e:
         logger.warning(f"JS evaluate failed: {e}")
         return []
@@ -407,24 +322,26 @@ def _extract_via_js(page, category: str) -> list:
 
     logger.info(f"JS extracted {len(listings)} raw items from DOM")
 
-    # Convert to our raw format
     results = []
     for item in listings:
         try:
-            title      = item.get("title", "").split("\n")[0].strip()
-            # Remove any leading month/date artifacts (e.g. "Jan\n18\n")
-            title = re.sub(r"^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s*\n?\s*\d{1,2}\s*\n?\s*", "", title, flags=re.IGNORECASE).strip()
+            title = (item.get("title") or "").split("\n")[0].strip()
+            title = re.sub(
+                r"^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s*\d{0,2}\s*",
+                "", title, flags=re.IGNORECASE
+            ).strip()
             if not title:
                 continue
-            base_price = int(item.get("basePrice", 0))
-            emd        = int(item.get("emd", 0)) or int(base_price * 0.10)
-            listing_id = item.get("listingId", "")
-            full_text  = item.get("fullText", "")
 
+            base_price = int(item.get("basePrice") or 0)
             if not base_price:
                 continue
 
-            # Locality from title: "Plot in Ballari" → "Ballari"
+            emd        = int(item.get("emd") or 0) or max(1000, int(base_price * 0.10))
+            bank       = (item.get("bank") or "Bank Auction").split("\n")[0].strip()
+            listing_id = item.get("listingId") or ""
+            full_text  = item.get("fullText") or ""
+
             locality = "Bengaluru"
             m = re.search(r"\bin\s+([A-Za-z][a-zA-Z\s]+?)(?:\s*$|\s+\d|\s*,)", title)
             if m:
@@ -442,203 +359,15 @@ def _extract_via_js(page, category: str) -> list:
                 "move_type":     move_tp,
                 "base_price":    base_price,
                 "emd_amount":    emd,
-                "auction_date":  item.get("auctionDate", ""),
-                "apply_by":      item.get("applyBy", ""),
+                "auction_date":  item.get("auctionDate") or "",
+                "apply_by":      item.get("applyBy") or "",
                 "status":        "Live Bidding",
-                "detail_url":    item.get("href", ""),
+                "detail_url":    item.get("href") or "",
                 "source":        "foreclosureindia",
             })
         except Exception as e:
             logger.debug(f"Item convert error: {e}")
             continue
-
-    return results
-
-
-def _parse_html(html: str, category: str) -> list:
-    """
-    Parse ForeclosureIndia listing HTML.
-
-    From screenshot, each listing card looks like:
-    ┌────────────────────────────────────────────────────────────────┐
-    │  [Jan]  │  Plot in Ballari                      ₹ 19,44,000   │
-    │  [ 18]  │  Assets Care & Reconstruction...  Reserve price      │
-    │         │  Auction 18 Jan 2027 | Apply by 17 Jan 2027  ₹EMD   │
-    │         │  ID 2513164                                          │
-    └────────────────────────────────────────────────────────────────┘
-    """
-    try:
-        from bs4 import BeautifulSoup
-    except ImportError:
-        logger.warning("beautifulsoup4 not installed — pip install beautifulsoup4")
-        return []
-
-    soup = BeautifulSoup(html, "html.parser")
-    results = []
-
-    # ── Strategy 1: article / section cards (JS-rendered card layout) ────────
-    # Try every container that looks like a listing card
-    card_selectors = [
-        "article",
-        "li.listing",
-        "div.listing-item",
-        "div.auction-card",
-        "div.property-card",
-        ".auction-listing",
-        "div[class*='listing']",
-        "div[class*='auction']",
-    ]
-
-    cards = []
-    for sel in card_selectors:
-        found = soup.select(sel)
-        if found:
-            cards = found
-            logger.debug(f"Cards via '{sel}': {len(found)}")
-            break
-
-    for card in cards:
-        try:
-            text = card.get_text(" ", strip=True)
-
-            # Must have price and either bank or auction date
-            if "₹" not in text and "Rs" not in text:
-                continue
-
-            # Title: usually the largest/first heading in the card
-            title_el = card.select_one("h2, h3, h4, strong, .title, a[href*='/listing']")
-            title = title_el.get_text(strip=True) if title_el else ""
-
-            # Bank name: second prominent text
-            bank_els = card.select("p, span, div")
-            bank = ""
-            for el in bank_els:
-                t = el.get_text(strip=True)
-                if len(t) > 5 and t != title and "₹" not in t and "Auction" not in t and "Apply" not in t and "ID" not in t:
-                    bank = t
-                    break
-
-            # Listing ID
-            id_match = re.search(r"ID\s+(\d{5,})", text)
-            listing_id = id_match.group(1) if id_match else ""
-
-            # Auction date: "Auction 18 Jan 2027" or "Auction 18-01-2027"
-            auction_match = re.search(
-                r"Auction\s+(\d{1,2}[-\s]\w+[-\s]\d{4}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}-\d{1,2}-\d{4})",
-                text, re.IGNORECASE
-            )
-            auction_date = auction_match.group(1).strip() if auction_match else ""
-
-            # Apply by date
-            apply_match = re.search(
-                r"Apply\s+by\s+(\d{1,2}[-\s]\w+[-\s]\d{4}|\d{1,2}/\d{1,2}/\d{4}|\d{1,2}-\d{1,2}-\d{4})",
-                text, re.IGNORECASE
-            )
-            apply_by = apply_match.group(1).strip() if apply_match else auction_date
-
-            # Reserve price (₹ X,XX,XXX)
-            price_matches = re.findall(r"₹\s*([\d,]+(?:\.\d+)?(?:\s*(?:lakh|crore|cr|l))?)", text, re.IGNORECASE)
-            base_price = 0
-            emd_amount = 0
-            if price_matches:
-                prices = [_parse_price("₹" + p) for p in price_matches]
-                prices = [p for p in prices if p > 0]
-                if prices:
-                    base_price = max(prices)
-                    # EMD is usually the smaller second price (10% of reserve)
-                    if len(prices) >= 2:
-                        emd_amount = min(prices)
-                    else:
-                        emd_amount = int(base_price * 0.10)
-
-            if not base_price:
-                continue
-
-            # Locality from title: "Plot in Ballari" → "Ballari"
-            locality = "Bengaluru"
-            in_match = re.search(r"\bin\s+([A-Z][a-zA-Z\s]+?)(?:\s*$|\s*\d|\s*,)", title)
-            if in_match:
-                locality = in_match.group(1).strip()
-
-            # Infer property type
-            prop_type, asset_grp, move_tp = _infer_types(title + " " + text)
-
-            # Build notice code from listing ID
-            notice_code = f"FCI-{listing_id}" if listing_id else ""
-
-            # Detail URL
-            link = card.select_one("a[href*='/listing'], a[href*='/auction']")
-            detail_url = ""
-            if link:
-                href = link.get("href", "")
-                detail_url = href if href.startswith("http") else BASE_URL + href
-
-            results.append({
-                "notice_code":   notice_code,
-                "bank_name":     bank or "Bank Auction",
-                "title":         title or f"{prop_type.replace('_', ' ').title()} in {locality}",
-                "locality":      locality,
-                "property_type": prop_type,
-                "asset_group":   asset_grp,
-                "move_type":     move_tp,
-                "base_price":    base_price,
-                "emd_amount":    emd_amount,
-                "auction_date":  _parse_date(auction_date),
-                "apply_by":      _parse_date(apply_by),
-                "status":        "Live Bidding",
-                "detail_url":    detail_url,
-                "source":        "foreclosureindia",
-            })
-        except Exception as e:
-            logger.debug(f"Card parse error: {e}")
-            continue
-
-    if results:
-        return results
-
-    # ── Strategy 2: Table rows (fallback for older/simpler pages) ────────────
-    for table in soup.select("table"):
-        rows = table.select("tr")
-        if len(rows) < 2:
-            continue
-        for row in rows[1:]:
-            cols = row.select("td")
-            if len(cols) < 5:
-                continue
-            try:
-                listing_id   = cols[0].get_text(strip=True)
-                institution  = cols[1].get_text(strip=True)
-                prop_details = cols[2].get_text(strip=True)
-                city_text    = cols[3].get_text(strip=True) if len(cols) > 3 else "Bengaluru"
-                auction_date = cols[4].get_text(strip=True) if len(cols) > 4 else ""
-                reserve_txt  = cols[5].get_text(strip=True) if len(cols) > 5 else "0"
-
-                if city_text and "bengaluru" not in city_text.lower() and "bangalore" not in city_text.lower():
-                    continue
-
-                prop_type, asset_grp, move_tp = _infer_types(prop_details)
-                base_price = _parse_price(reserve_txt)
-                if not base_price:
-                    continue
-
-                results.append({
-                    "notice_code":   f"FCI-{listing_id}",
-                    "bank_name":     institution,
-                    "title":         prop_details or f"{prop_type} — Bengaluru",
-                    "locality":      city_text,
-                    "property_type": prop_type,
-                    "asset_group":   asset_grp,
-                    "move_type":     move_tp,
-                    "base_price":    base_price,
-                    "emd_amount":    int(base_price * 0.10),
-                    "auction_date":  _parse_date(auction_date),
-                    "apply_by":      _parse_date(auction_date),
-                    "status":        "Live Bidding",
-                    "source":        "foreclosureindia",
-                })
-            except Exception as e:
-                logger.debug(f"Table row error: {e}")
-                continue
 
     return results
 
