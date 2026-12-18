@@ -339,8 +339,13 @@ async function placeBid(listingId, amount) {
   if (!token) { toast('Please log in to place a bid.', 'warn'); return; }
 
   const kyc = localStorage.getItem('bb_kyc');
-  if (!['verified'].includes(kyc)) {
-    toast('Complete KYC verification before bidding.', 'warn'); return;
+  if (kyc !== 'verified') {
+    toast('KYC verification required before bidding. Go to Login / KYC to complete it.', 'warn'); return;
+  }
+
+  const plan = localStorage.getItem('bb_plan') || 'free';
+  if (!['pro_auction_pass', 'investor_annual'].includes(plan)) {
+    toast('Live bidding requires Pro Auction Pass or Investor Annual. Upgrade your plan.', 'warn'); return;
   }
 
   if (!amount || amount <= 0) { toast('Enter a valid bid amount.', 'error'); return; }
@@ -350,7 +355,10 @@ async function placeBid(listingId, amount) {
 
   try {
     const res = await api.placeBid(listingId, amount, null);
-    toast(`Bid of ₹${fmt(res.highest_bid)} placed!`, 'success');
+    const msg = res.anti_sniped
+      ? `Bid of ₹${fmt(res.highest_bid)} placed! ⏱ Auction extended by 5 minutes (anti-sniping).`
+      : `Bid of ₹${fmt(res.highest_bid)} placed!`;
+    toast(msg, 'success');
 
     // Update card
     const card = document.getElementById(`card-${listingId}`);
@@ -544,12 +552,17 @@ function renderBidLog(bids, l) {
   if (!bids.length) {
     return `<div class="empty-state" style="padding:30px 0"><div class="icon">🔨</div><p>No bids yet. Be the first to bid!</p></div>`;
   }
+  const myMobile = localStorage.getItem('bb_mobile');
   const rows = bids.map((b, i) => `
     <tr>
       <td>${i === 0 ? '👑 ' : ''}${b.bidder}</td>
       <td><strong>₹${fmt(b.amount)}</strong></td>
       <td>${b.is_proxy ? '<span class="chip chip-gold">Proxy</span>' : 'Manual'}</td>
       <td>${new Date(b.created_at).toLocaleString('en-IN')}</td>
+      <td>${b.dispute_flagged
+        ? '<span class="chip chip-red">Disputed</span>'
+        : `<button class="btn btn-xs btn-outline" onclick="disputeBid(${b.id})">Flag</button>`
+      }</td>
     </tr>`).join('');
 
   return `
@@ -558,7 +571,7 @@ function renderBidLog(bids, l) {
       <span style="color:var(--brand-teal);font-size:18px;font-weight:700;margin-left:8px;">₹${fmt(l.highest_bid || l.base_price)}</span>
     </div>
     <table class="bid-log-table">
-      <thead><tr><th>Bidder</th><th>Amount</th><th>Type</th><th>Time</th></tr></thead>
+      <thead><tr><th>Bidder</th><th>Amount</th><th>Type</th><th>Time</th><th>Dispute</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
 }
@@ -594,5 +607,15 @@ window.bookVisitModal = async function(listingId) {
   try {
     await api.bookVisit({ listing_id: listingId, mobile, preferred_date: date });
     toast('Inspection request submitted! Team will confirm.', 'success');
+  } catch (e) { toast(e.message, 'error'); }
+};
+
+window.disputeBid = async function(bidId) {
+  const token = localStorage.getItem('bb_token');
+  if (!token) { toast('Log in to flag a dispute.', 'warn'); return; }
+  const reason = prompt('Reason for flagging this bid (optional):') ?? '';
+  try {
+    await api.post(`/api/bids/${bidId}/dispute`, { reason });
+    toast('Bid flagged for admin review.', 'success');
   } catch (e) { toast(e.message, 'error'); }
 };

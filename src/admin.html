@@ -765,19 +765,13 @@ async function loadPayments() {
   const tbody = document.getElementById('payments-tbody');
   tbody.innerHTML = '<tr><td colspan="8" class="text-center"><div class="spinner"></div></td></tr>';
   try {
-    const items = await adminFetch('/api/admin/users').then(async () => {
-      return fetch('/api/payments/history', { headers: adminHeaders() }).then(r => r.json());
-    }).catch(async () => {
-      // Fallback: query all payments via analytics
-      const a = await adminFetch('/api/admin/analytics');
-      return [];
-    });
+    const items = await adminFetch('/api/payments/all');
     tbody.innerHTML = items.length
       ? items.map(p => `<tr>
-          <td style="font-size:11px;">${p.order_id}</td>
+          <td style="font-size:11px;max-width:120px;overflow:hidden;text-overflow:ellipsis;">${p.order_id}</td>
           <td>${p.mobile}</td>
           <td>${p.purpose}</td>
-          <td>${p.plan_key || '—'}</td>
+          <td>${p.plan_key || (p.listing_id ? 'Listing #'+p.listing_id : '—')}</td>
           <td><strong>₹${fmt(p.amount_inr)}</strong></td>
           <td>${p.method}</td>
           <td><span class="badge ${p.status==='paid'||p.status==='paid_demo'?'badge-green':'badge-red'}">${p.status}</span></td>

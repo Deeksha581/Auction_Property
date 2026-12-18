@@ -146,8 +146,7 @@ async def submit_kyc(payload: KycSubmitRequest, request: Request):
     out_path = settings.KYC_DIR / filename
     out_path.write_bytes(raw_bytes)
 
-    # Get liveness score from payload (computed by face-api.js in browser)
-    liveness_score = getattr(payload, "liveness_score", 0.9) or 0.9
+    liveness_score = payload.liveness_score if payload.liveness_score is not None else 0.9
     liveness_result = await check_liveness(float(liveness_score))
 
     if not liveness_result["live"]:

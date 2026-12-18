@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from server.config import settings
 from server.db import get_conn
 from server.schemas import PaymentOrderRequest, PaymentVerifyRequest
-from server.security import require_user
+from server.security import require_user, require_admin
 
 router = APIRouter(prefix="/api/payments", tags=["payments"])
 
@@ -88,11 +88,11 @@ def create_order(payload: PaymentOrderRequest, user=Depends(require_user)):
     with get_conn() as conn:
         conn.execute(
             """
-            INSERT INTO payments (order_id, mobile, purpose, plan_key, amount_inr, method, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO payments (order_id, mobile, purpose, plan_key, listing_id, amount_inr, method, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (order["id"], payload.mobile, payload.purpose, payload.plan_key,
-             payload.amount_inr, payload.method, status, now),
+             payload.listing_id, payload.amount_inr, payload.method, status, now),
         )
 
     # In demo mode, also activate the subscription immediately
@@ -196,5 +196,15 @@ def payment_history(user=Depends(require_user)):
         rows = conn.execute(
             "SELECT * FROM payments WHERE mobile = ? ORDER BY id DESC",
             (user["mobile"],),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+@router.get("/all")
+def all_payments(_admin=Depends(require_admin)):
+    """Admin: list all payments across all users."""
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM payments ORDER BY id DESC LIMIT 500"
         ).fetchall()
     return [dict(r) for r in rows]

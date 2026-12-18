@@ -62,6 +62,7 @@ export const api = {
   // Bids
   getBids:    (listing_id)              => api.get(`/api/bids/${listing_id}`),
   placeBid:   (listing_id, amount, max) => api.post('/api/bids', { listing_id, amount, max_proxy_amount: max }),
+  disputeBid: (bid_id, reason)          => api.post(`/api/bids/${bid_id}/dispute`, { reason }),
 
   // Subscriptions
   plans:      ()                        => api.get('/api/subscriptions/plans'),

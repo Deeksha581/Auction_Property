@@ -240,8 +240,9 @@ function initEnquiryForm() {
   });
 }
 
-// ── Subscriptions ─────────────────────────────────────────────────────────────
+// ── Subscriptions & EMD Payment ───────────────────────────────────────────────
 async function initSubscriptions() {
+  // Plan subscription buttons
   document.querySelectorAll('.plan-subscribe-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
       const mobile = localStorage.getItem('bb_mobile');
@@ -258,12 +259,10 @@ async function initSubscriptions() {
         }).then(r => r.json());
 
         if (orderRes.demo_mode) {
-          // Demo: plan activated instantly
           localStorage.setItem('bb_plan', planKey);
-          toast(`${planKey} plan activated! (Demo mode)`, 'success');
+          toast(`${planKey.replace(/_/g,' ')} plan activated! (Demo mode)`, 'success');
           btn.textContent = '✓ Active';
         } else {
-          // Real Razorpay checkout
           launchRazorpay(orderRes, mobile, planKey);
           btn.disabled = false; btn.textContent = 'Subscribe';
         }
@@ -272,6 +271,45 @@ async function initSubscriptions() {
         btn.disabled = false; btn.textContent = 'Subscribe';
       }
     });
+  });
+
+  // EMD / Registration fee payment button
+  document.getElementById('btn-pay-emd')?.addEventListener('click', async () => {
+    const mobile = localStorage.getItem('bb_mobile');
+    if (!mobile) { toast('Log in first to pay EMD.', 'warn'); return; }
+
+    const noticeCode = document.getElementById('emd-notice-code')?.value?.trim();
+    const purpose    = document.getElementById('emd-purpose')?.value || 'emd';
+    const amount     = parseInt(document.getElementById('emd-amount')?.value);
+
+    if (!noticeCode) { toast('Enter the listing notice / reference code.', 'error'); return; }
+    if (!amount || amount < 1000) { toast('Enter a valid amount (minimum ₹1,000).', 'error'); return; }
+
+    const btn = document.getElementById('btn-pay-emd');
+    btn.disabled = true; btn.textContent = 'Processing…';
+
+    try {
+      const orderRes = await fetch('/api/payments/order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('bb_token')}` },
+        body: JSON.stringify({
+          mobile, purpose, plan_key: '', amount_inr: amount, method: 'Razorpay',
+          listing_id: null,  // notice_code is for reference; listing_id resolved if needed
+        }),
+      }).then(r => r.json());
+
+      if (orderRes.demo_mode) {
+        toast(`${purpose.toUpperCase()} payment of ₹${amount.toLocaleString('en-IN')} recorded for ${noticeCode} (Demo mode)`, 'success');
+        document.getElementById('emd-notice-code').value = '';
+        document.getElementById('emd-amount').value = '';
+      } else {
+        launchRazorpay(orderRes, mobile, purpose);
+      }
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Pay Now';
+    }
   });
 }
 
@@ -344,11 +382,27 @@ async function loadMyActivity() {
           </div>`).join('')
         : '<p class="text-muted">No payment history.</p>';
     }
+
+    // Populate KYC & legal status from stored session + live API
+    const kycStatusEl  = document.getElementById('activity-kyc-status');
+    const legalStatusEl = document.getElementById('activity-legal-status');
+    if (kycStatusEl)  kycStatusEl.textContent  = localStorage.getItem('bb_kyc') || 'not_started';
+    if (legalStatusEl) legalStatusEl.textContent = '—';
+
+    // Refresh from server
+    try {
+      const kycData = await fetch(`/api/kyc/status/${mobile}`).then(r => r.json());
+      if (kycStatusEl)  kycStatusEl.textContent  = kycData.kyc_status || 'not_started';
+      if (legalStatusEl) legalStatusEl.textContent = kycData.legal_check_status || 'not_started';
+    } catch {}
+
   } catch (e) { toast(e.message, 'error'); }
 }
 
 // Make openListingModal accessible to inline onclick handlers
 window.openListingModal = openListingModal;
+// Make showSection accessible to inline onclick handlers (used in listing modal Enquire button)
+window.showSection = showSection;
 
 // ── Notifications ─────────────────────────────────────────────────────────────
 async function loadNotifications() {

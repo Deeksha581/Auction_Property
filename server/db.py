@@ -211,6 +211,7 @@ def init_db():
                 mobile TEXT NOT NULL,
                 purpose TEXT NOT NULL,
                 plan_key TEXT DEFAULT '',
+                listing_id INTEGER,
                 amount_inr INTEGER NOT NULL,
                 method TEXT NOT NULL,
                 status TEXT NOT NULL,
@@ -281,6 +282,7 @@ def init_db():
         _safe_add_column(conn, "users", "legal_check_status", "TEXT DEFAULT 'not_started'")
         _safe_add_column(conn, "users", "legal_check_summary", "TEXT DEFAULT ''")
         _safe_add_column(conn, "bids", "dispute_reason", "TEXT DEFAULT ''")
+        _safe_add_column(conn, "payments", "listing_id", "INTEGER")
 
 
 def _safe_add_column(conn, table: str, column: str, col_def: str):
