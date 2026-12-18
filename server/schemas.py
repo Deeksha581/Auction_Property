@@ -36,7 +36,8 @@ class ListingCreateRequest(BaseModel):
     bank_name: str
     authorized_officer: str = ""
     title: str
-    zone: str = "NORTH"
+    zone: str = "CENTRAL"
+    zone_key: str = ""
     public_area: str
     exact_address: str
     latitude: Optional[float] = None

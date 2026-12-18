@@ -130,12 +130,24 @@ def run_sync(dry_run: bool = False, ws_broadcast_fn=None):
     if ticker_items and ws_broadcast_fn:
         try:
             import asyncio
-            asyncio.create_task(ws_broadcast_fn({
+            import threading
+            # We are in a daemon thread — schedule on the running event loop safely
+            try:
+                loop = asyncio.get_event_loop()
+            except RuntimeError:
+                loop = None
+
+            payload = {
                 "type": "ticker_update",
                 "new": new_count,
                 "updated": updated_count,
                 "items": [_to_ticker(t) for t in ticker_items[:10]],
-            }))
+            }
+
+            if loop and loop.is_running():
+                asyncio.run_coroutine_threadsafe(ws_broadcast_fn(payload), loop)
+            else:
+                logger.info("WS broadcast skipped — no running event loop in this thread")
         except Exception as e:
             logger.warning(f"WS broadcast failed: {e}")
 

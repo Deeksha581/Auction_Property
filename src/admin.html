@@ -184,10 +184,21 @@
             <div class="form-group">
               <label>Zone *</label>
               <select id="new-zone">
-                <option value="NORTH">North Bengaluru</option>
-                <option value="EAST">East Bengaluru</option>
-                <option value="SOUTH">South Bengaluru</option>
-                <option value="WEST">West Bengaluru</option>
+                <option value="CENTRAL">Zone 1 — MG Road (CBD)</option>
+                <option value="SOUTH">Zone 2 — Electronic City</option>
+                <option value="SOUTH">Zone 3 — Sarjapur Road</option>
+                <option value="EAST">Zone 4 — Whitefield</option>
+                <option value="NORTH">Zone 5 — Devanahalli Airport</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Zone Key *</label>
+              <select id="new-zone-key">
+                <option value="ZONE1_MG_ROAD">🟢 Zone 1 — MG Road (CBD)</option>
+                <option value="ZONE2_ELECTRONIC_CITY">🟠 Zone 2 — Electronic City</option>
+                <option value="ZONE3_SARJAPUR">🟣 Zone 3 — Sarjapur Road</option>
+                <option value="ZONE4_WHITEFIELD">🔵 Zone 4 — Whitefield</option>
+                <option value="ZONE5_DEVANAHALLI">⚫ Zone 5 — Devanahalli Airport</option>
               </select>
             </div>
             <div class="form-group">
@@ -212,33 +223,65 @@
             <div class="form-group">
               <label>Category *</label>
               <select id="new-asset-group">
-                <option value="residential">Residential</option>
-                <option value="commercial_land">Commercial / Land</option>
-                <option value="2_wheeler">2-Wheeler</option>
-                <option value="4_wheeler">Car / 4-Wheeler</option>
-                <option value="commercial_heavy">Commercial Vehicle</option>
-                <option value="other_assets">Other Assets</option>
+                <option value="residential">🏠 Residential</option>
+                <option value="commercial_land">🏢 Commercial Property</option>
+                <option value="land">🌾 Land (Agri / Industrial / Lease)</option>
+                <option value="2_wheeler">🛵 2-Wheeler</option>
+                <option value="4_wheeler">🚗 Car / 4-Wheeler</option>
+                <option value="commercial_heavy">🚛 Commercial Vehicle</option>
+                <option value="other_assets">🏷️ Other Assets</option>
               </select>
             </div>
             <div class="form-group">
               <label>Sub-Type *</label>
               <select id="new-item-kind">
-                <option value="flat_apartment">Flat / Apartment</option>
-                <option value="individual_house">Individual House</option>
-                <option value="residential_plot">Residential Plot</option>
-                <option value="office_space">Office Space</option>
-                <option value="retail_shop">Retail Shop</option>
-                <option value="industrial_plot">Industrial Plot / Shed</option>
-                <option value="agri_land">Agricultural Land</option>
-                <option value="scooty">Scooty / Scooter</option>
-                <option value="commuter_bike">Commuter Bike</option>
-                <option value="electric_2w">Electric 2-Wheeler</option>
-                <option value="hatchback">Hatchback</option>
-                <option value="sedan">Sedan</option>
-                <option value="suv_muv">SUV / MUV</option>
-                <option value="lorry_truck">Truck / Lorry</option>
-                <option value="delivery_van">Delivery Van</option>
-                <option value="bus">Bus</option>
+                <optgroup label="Residential">
+                  <option value="flat_apartment">Flat / Apartment</option>
+                  <option value="individual_house">Individual House / Villa</option>
+                  <option value="residential_plot">Residential Plot / Site</option>
+                  <option value="farmhouse">Farmhouse</option>
+                  <option value="row_house">Row House</option>
+                </optgroup>
+                <optgroup label="Commercial">
+                  <option value="office_space">Office Space</option>
+                  <option value="retail_shop">Retail Shop / Showroom</option>
+                  <option value="commercial_building">Commercial Building</option>
+                  <option value="industrial_plot">Industrial Plot / Shed</option>
+                  <option value="warehouse">Warehouse / Godown</option>
+                </optgroup>
+                <optgroup label="🌾 Land">
+                  <option value="agricultural_land">Agricultural Land</option>
+                  <option value="industrial_land">Industrial Land</option>
+                  <option value="land_for_lease">Land for Lease</option>
+                  <option value="vacant_land">Vacant Land / Fields</option>
+                  <option value="layout_plot">Layout Plot / BDA Site</option>
+                  <option value="converted_land">DC Converted Land</option>
+                </optgroup>
+                <optgroup label="2-Wheelers">
+                  <option value="scooty">Scooty / Scooter</option>
+                  <option value="commuter_bike">Commuter Bike</option>
+                  <option value="sport_cruiser">Sport / Cruiser Bike</option>
+                  <option value="electric_2w">Electric Two-Wheeler</option>
+                </optgroup>
+                <optgroup label="Cars">
+                  <option value="hatchback">Hatchback</option>
+                  <option value="sedan">Sedan</option>
+                  <option value="suv_muv">SUV / MUV</option>
+                  <option value="luxury_car">Luxury Car</option>
+                  <option value="electric_car">Electric Car</option>
+                </optgroup>
+                <optgroup label="Commercial Vehicles">
+                  <option value="lorry_truck">Truck / Lorry</option>
+                  <option value="delivery_van">Delivery Van</option>
+                  <option value="pickup_lcv">Pickup / LCV</option>
+                  <option value="bus">Bus</option>
+                  <option value="construction">Construction Vehicle</option>
+                </optgroup>
+                <optgroup label="Other">
+                  <option value="plant_machinery">Plant & Machinery</option>
+                  <option value="gold_valuables">Gold / Valuables</option>
+                  <option value="equipment">Equipment / Tools</option>
+                </optgroup>
               </select>
             </div>
             <div class="form-group">
@@ -691,6 +734,7 @@ document.getElementById('btn-create-listing').onclick = async () => {
     authorized_officer: document.getElementById('new-officer').value.trim(),
     title: document.getElementById('new-title').value.trim(),
     zone: document.getElementById('new-zone').value,
+        zone_key: document.getElementById('new-zone-key').value,
     public_area: document.getElementById('new-area').value.trim(),
     exact_address: document.getElementById('new-exact-address').value.trim(),
     pincode: document.getElementById('new-pincode').value.trim(),

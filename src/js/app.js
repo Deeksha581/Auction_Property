@@ -132,11 +132,12 @@ function initWebSocket() {
     ws.onmessage = (e) => {
       try {
         const msg = JSON.parse(e.data);
+
         if (msg.type === 'visitor_count') {
           document.querySelectorAll('.live-visitor-count').forEach(el => el.textContent = msg.count);
         }
+
         if (msg.type === 'ticker_update') {
-          // Refresh ticker with new foreclosure sync data
           fetch('/api/listings/ticker').then(r => r.json()).then(items => {
             const track = document.getElementById('ticker-track');
             if (track && items.length) {
@@ -148,10 +149,13 @@ function initWebSocket() {
           }).catch(()=>{});
           toast(`${msg.new || 0} new + ${msg.updated || 0} updated listings synced from portal`, 'info');
         }
+
+        if (msg.type === 'new_bid') {
           const el = document.querySelector(`#card-${msg.listing_id} .amount.highest`);
           if (el) el.textContent = `₹${Number(msg.amount).toLocaleString('en-IN')}`;
           toast(`New bid of ₹${Number(msg.amount).toLocaleString('en-IN')} on listing #${msg.listing_id}`, 'info');
         }
+
       } catch {}
     };
 
@@ -501,9 +505,4 @@ function _renderTicker(track, items) {
   track.innerHTML = html + html;
 }
 
-// Listen for WebSocket ticker_update and refresh
-export function onTickerUpdate(msg) {
-  const track = document.getElementById('ticker-track');
-  if (!track || !msg.items?.length) return;
-  _renderTicker(track, msg.items);
-}
+// Listen for WebSocket ticker_update — handled inline in initWebSocket above

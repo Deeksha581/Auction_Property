@@ -87,24 +87,35 @@ ws_manager = ConnectionManager()
 @app.on_event("startup")
 def on_startup():
     init_db()
-    # Start background foreclosure sync scheduler
+
     import threading
-    from server.workers.foreclosure_sync import run_sync
 
-    def _scheduler():
-        import time
-        interval = settings.FORECLOSURE_SYNC_INTERVAL_MINUTES * 60
-        while True:
-            try:
-                run_sync(dry_run=False, ws_broadcast_fn=ws_manager.broadcast)
-            except Exception as e:
-                import logging
-                logging.getLogger("foreclosure_sync").error(f"Scheduled sync error: {e}")
-            time.sleep(interval)
-
+    # ── Foreclosure sync scheduler ────────────────────────────────────────────
     if settings.FORECLOSURE_LOGIN_URL:
-        t = threading.Thread(target=_scheduler, daemon=True)
-        t.start()
+        from server.workers.foreclosure_sync import run_sync
+
+        def _foreclosure_scheduler():
+            import time
+            interval = settings.FORECLOSURE_SYNC_INTERVAL_MINUTES * 60
+            while True:
+                try:
+                    run_sync(dry_run=False, ws_broadcast_fn=ws_manager.broadcast)
+                except Exception as e:
+                    import logging
+                    logging.getLogger("foreclosure_sync").error(f"Sync error: {e}")
+                time.sleep(interval)
+
+        t1 = threading.Thread(target=_foreclosure_scheduler, daemon=True, name="foreclosure-sync")
+        t1.start()
+
+    # ── Auction auto-expiry + reminder scheduler ──────────────────────────────
+    from server.workers.auction_scheduler import run_scheduler
+
+    def _auction_scheduler():
+        run_scheduler(ws_broadcast_fn=ws_manager.broadcast)
+
+    t2 = threading.Thread(target=_auction_scheduler, daemon=True, name="auction-scheduler")
+    t2.start()
 
 
 # ── Health & Stats ────────────────────────────────────────────────────────────

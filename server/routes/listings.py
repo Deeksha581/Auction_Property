@@ -105,8 +105,8 @@ def get_listing(listing_id: int, user=Depends(get_optional_user)):
 @router.post("")
 def create_listing(payload: ListingCreateRequest, _admin=Depends(require_admin)):
     now = datetime.now(timezone.utc).isoformat()
-    # Auto-assign zone_key from public_area if not provided
-    zone_key = _infer_zone_key(payload.public_area or "")
+    # Use submitted zone_key or infer from public_area
+    zone_key = payload.zone_key.strip() if payload.zone_key else _infer_zone_key(payload.public_area or "")
 
     with get_conn() as conn:
         cur = conn.execute(
