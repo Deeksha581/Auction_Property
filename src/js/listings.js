@@ -303,8 +303,8 @@ function renderCard(l) {
       <button class="watchlist-btn ${isWatched ? 'saved' : ''}" data-id="${l.id}" title="Save to watchlist">
         ${isWatched ? '⭐' : '☆'}
       </button>
-      <span class="zone-pill" style="background:${(ZONE_META[l.zone_key]?.color) || 'var(--brand-blue)'}">
-        ${ZONE_META[l.zone_key]?.short || l.zone}
+      <span class="zone-pill" style="background:${(ZONE_META[l.zone_key]?.color) || '#718096'}">
+        ${ZONE_META[l.zone_key]?.short || l.public_area || l.zone}
       </span>
     </div>
     <div class="card-body">

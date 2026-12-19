@@ -448,7 +448,7 @@ def _normalize(raw: dict) -> Optional[dict]:
         notice_code = f"FCI-{h.upper()}"
 
     locality = (raw.get("locality") or "Bengaluru").strip()
-    zone_key  = _infer_zone_key(locality) or "ZONE1_MG_ROAD"
+    zone_key  = _infer_zone_key(locality) or ""   # empty = unclassified, not forced to MG Road
 
     zone_legacy_map = {
         "ZONE1_MG_ROAD":           "CENTRAL",
