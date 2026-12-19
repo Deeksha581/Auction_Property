@@ -49,7 +49,7 @@ def decide_kyc(payload: KycAdminDecision, admin=Depends(require_admin)):
     actor = admin["mobile"] if admin else "admin"
 
     with get_conn() as conn:
-        user = conn.execute("SELECT id, mobile FROM users WHERE mobile = ?", (payload.mobile,)).fetchone()
+        user = conn.execute("SELECT id, mobile, pan_number, full_name FROM users WHERE mobile = ?", (payload.mobile,)).fetchone()
         if not user:
             raise HTTPException(status_code=404, detail="User not found.")
 
@@ -65,13 +65,14 @@ def decide_kyc(payload: KycAdminDecision, admin=Depends(require_admin)):
             INSERT INTO audit_logs (actor_mobile, action, entity_type, entity_id, details, ip_address, created_at)
             VALUES (?, ?, 'user', ?, ?, '', ?)
             """,
-            (actor, f"kyc_{payload.decision}", payload.mobile, payload.reason or "No reason given", now),
+            (actor, f"kyc_{payload.decision}", payload.mobile,
+             f"PAN={user['pan_number']} Name={user['full_name']} Reason={payload.reason or 'None'}", now),
         )
         # Notify the user
         msg = (
-            f"Your KYC has been verified. You can now access all features."
+            "Your KYC has been verified. ✅ You can now access all features including live bidding."
             if payload.decision == "verified"
-            else f"Your KYC was not approved. Reason: {payload.reason or 'Please contact support.'}"
+            else f"Your KYC was not approved. ❌ Reason: {payload.reason or 'Please contact support.'}"
         )
         conn.execute(
             """

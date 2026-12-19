@@ -201,7 +201,7 @@ nav.navbar {
   letter-spacing: 0.5px; flex-shrink: 0;
 }
 .ticker-track {
-  display: flex; gap: 40px; animation: ticker 25s linear infinite;
+  display: flex; gap: 40px; animation: ticker 400s linear infinite;
 }
 @keyframes ticker { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
 

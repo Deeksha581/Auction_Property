@@ -606,11 +606,20 @@ async function loadKycQueue(status) {
 
       return `<div class="kyc-card">
         ${u.face_photo_path
-          ? `<img class="face-thumb" src="/uploads/kyc/${u.face_photo_path.split(/[\\/]/).pop()}" alt="Face" onerror="this.outerHTML='<div class=face-placeholder>😶</div>'">`
+          ? `<img class="face-thumb" src="/uploads/kyc/${u.face_photo_path.split(/[\\/]/).pop()}" alt="Captured Face" onerror="this.outerHTML='<div class=face-placeholder>😶</div>'" title="Captured live photo">`
           : '<div class="face-placeholder">😶</div>'}
         <div class="info">
           <div class="mobile">${u.mobile}</div>
           <div class="pan">${u.pan_number || '—'}</div>
+          <div style="margin:4px 0;font-size:13px;">
+            <strong>Name on PAN:</strong> ${u.full_name || '<span style="color:#e67e22;">Not provided</span>'}
+          </div>
+          <div style="font-size:12px;color:#666;background:#fff8ed;border:1px solid #f9d900;border-radius:6px;padding:6px 10px;margin:6px 0;">
+            🔍 <strong>Admin Check Required:</strong><br>
+            1. Does the <strong>captured face photo</strong> match the person who would appear on PAN?<br>
+            2. Does the <strong>name "${u.full_name || '?'}"</strong> match what's on the PAN card?<br>
+            3. Any court cases or red flags in background check below?
+          </div>
           <div style="margin:6px 0;display:flex;gap:6px;flex-wrap:wrap;">
             ${legalBadge}
             <span class="badge ${
@@ -621,12 +630,12 @@ async function loadKycQueue(status) {
           </div>
           ${u.legal_check_summary ? `<div class="text-muted" style="font-size:12px;margin-bottom:6px;">${u.legal_check_summary}</div>` : ''}
           <div style="font-size:11px;color:var(--text-muted);">
-            Name: ${u.full_name || '—'} &nbsp;·&nbsp;
+            Email: ${u.email || '—'} &nbsp;·&nbsp;
             Submitted: ${u.kyc_submitted_at ? new Date(u.kyc_submitted_at).toLocaleString('en-IN') : '—'}
           </div>
           <div class="kyc-actions">
-            <button class="btn btn-sm btn-gold" onclick="openKycModal('${u.mobile}','${u.pan_number||''}')">Review & Decide</button>
-            ${u.face_photo_path ? `<a href="/uploads/kyc/${u.face_photo_path.split(/[\\/]/).pop()}" target="_blank" class="btn btn-sm btn-outline">View Photo</a>` : ''}
+            <button class="btn btn-sm btn-gold" onclick="openKycModal('${u.mobile}','${u.pan_number||''}')">✅ Review & Decide</button>
+            ${u.face_photo_path ? `<a href="/uploads/kyc/${u.face_photo_path.split(/[\\/]/).pop()}" target="_blank" class="btn btn-sm btn-outline">🔍 Full Photo</a>` : ''}
           </div>
         </div>
       </div>`;

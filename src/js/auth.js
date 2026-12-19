@@ -25,16 +25,24 @@ export function initAuth() {
 
 // ── OTP Flow ──────────────────────────────────────────────────────────────────
 function bindOtpForm() {
-  const form = document.getElementById('otp-form');
-  if (!form) return;
-
+  // Note: HTML uses otp-form-wrap, not otp-form — bind directly to buttons
   document.getElementById('btn-send-otp')?.addEventListener('click', handleSendOtp);
   document.getElementById('btn-verify-otp')?.addEventListener('click', handleVerifyOtp);
   document.getElementById('btn-logout')?.addEventListener('click', handleLogout);
 
-  // Auto-advance: when user pastes/types full OTP
+  // Auto-advance when full OTP typed
   document.getElementById('otp-code-input')?.addEventListener('input', (e) => {
-    if (e.target.value.length === 6) handleVerifyOtp();
+    if (e.target.value.replace(/\D/g, '').length === 6) handleVerifyOtp();
+  });
+
+  // Allow Enter key on mobile input to send OTP
+  document.getElementById('mobile-input')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') handleSendOtp();
+  });
+
+  // Allow Enter key on OTP input to verify
+  document.getElementById('otp-code-input')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') handleVerifyOtp();
   });
 }
 
@@ -109,8 +117,9 @@ function showOtpSuccess(user) {
   const panel = document.getElementById('otp-success');
   if (!panel) return;
   panel.classList.remove('hidden');
-  panel.querySelector('.user-mobile').textContent = user.mobile;
-  panel.querySelector('.user-plan').textContent = user.active_plan || 'free';
+  // Update both possible class names
+  panel.querySelectorAll('.user-mobile, .user-mobile-display').forEach(el => el.textContent = user.mobile);
+  panel.querySelectorAll('.user-plan').forEach(el => el.textContent = user.active_plan || 'free');
   document.getElementById('otp-form-wrap').classList.add('hidden');
 }
 

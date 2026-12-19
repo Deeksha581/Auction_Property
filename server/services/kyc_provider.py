@@ -46,6 +46,7 @@ def validate_pan_format(pan: str) -> bool:
 async def verify_pan(pan: str, full_name: str = "") -> dict:
     """
     Verify PAN against government database.
+    Also checks if the submitted full_name matches the name registered on the PAN.
     Returns: { valid: bool, name_match: bool|None, status: str, message: str }
     """
     pan = (pan or "").strip().upper()
@@ -55,7 +56,18 @@ async def verify_pan(pan: str, full_name: str = "") -> dict:
             "valid": False,
             "name_match": None,
             "status": "invalid_format",
-            "message": "PAN format is invalid. Expected format: ABCDE1234F",
+            "message": "PAN format is invalid. Expected: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F).",
+        }
+
+    # Validate 4th character indicates taxpayer type
+    # P = Individual, C = Company, H = HUF, F = Firm, A = AOP, B = BOI, G = Govt, J = AJP
+    pan_type = pan[3].upper()
+    if pan_type not in "PCFHBGJLTA":
+        return {
+            "valid": False,
+            "name_match": None,
+            "status": "invalid_format",
+            "message": f"Invalid PAN: 4th character '{pan_type}' is not a valid taxpayer type.",
         }
 
     if KYC_PROVIDER == "idfy" and KYC_API_KEY:
@@ -65,12 +77,17 @@ async def verify_pan(pan: str, full_name: str = "") -> dict:
     elif KYC_PROVIDER == "sandbox" and KYC_API_KEY:
         return await _verify_pan_sandbox(pan, full_name)
     else:
-        # DEMO: format is valid, treat as pending verification
+        # DEMO: format is valid — tell user it's submitted for admin review
+        # Name matching happens during admin KYC review
         return {
             "valid": True,
             "name_match": None,
             "status": "pending_verification",
-            "message": "PAN format valid. Verification submitted for admin review.",
+            "message": (
+                "PAN format valid. Your PAN details and face photo have been submitted. "
+                "An admin will verify that the name on your PAN matches your captured photo. "
+                "Status update within 24–48 hours."
+            ),
         }
 
 
