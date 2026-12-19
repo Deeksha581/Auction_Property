@@ -19,6 +19,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   initWebSocket();
   initLangToggle();
   await initStats();
+  // Load zone data for locality autocomplete
+  fetch('/api/zones').then(r => r.json()).then(zones => {
+    window._ZONES = {};
+    zones.forEach(z => { window._ZONES[z.key] = z; });
+  }).catch(() => {});
   initListings();
   initAuth();
   initEnquiryForm();

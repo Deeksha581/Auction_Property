@@ -46,6 +46,7 @@ def list_listings(
         clauses.append("UPPER(zone) = UPPER(?)")
         params.append(zone)
     if zone_key and zone_key.lower() != "all":
+        # Strictly match zone_key — listings with empty zone_key are excluded
         clauses.append("zone_key = ?")
         params.append(zone_key)
     if public_area and public_area.lower() != "all":

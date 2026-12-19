@@ -134,10 +134,36 @@ function buildFilterDropdowns() {
     const kinds = ag ? (kindsByGroup[ag] || []) : Object.values(kindsByGroup).flat();
     itemKind.innerHTML = '<option value="">All Sub-Types</option>' +
       kinds.map(k => `<option value="${k}">${ITEM_KIND_LABEL[k] || k}</option>`).join('');
+
+    // Auto-set move_type when asset_group is chosen — prevents filter conflict
+    if (ag && assetGroups[ag]?.move) {
+      moveType.value = assetGroups[ag].move;
+    } else if (!ag) {
+      moveType.value = '';
+    }
   }
 
   moveType.addEventListener('change', updateAssetGroups);
   assetGroup.addEventListener('change', updateItemKinds);
+
+  // When zone changes, update locality dropdown with that zone's localities
+  document.getElementById('filter-zone')?.addEventListener('change', function() {
+    const zk = this.value;
+    const areaInput = document.getElementById('filter-area');
+    if (areaInput) areaInput.value = ''; // clear old area
+    // Optionally update a datalist for area autocomplete
+    const zones = window._ZONES || {};
+    const locs = zones[zk]?.localities || [];
+    let dl = document.getElementById('locality-datalist');
+    if (!dl) {
+      dl = document.createElement('datalist');
+      dl.id = 'locality-datalist';
+      document.body.appendChild(dl);
+      if (areaInput) areaInput.setAttribute('list', 'locality-datalist');
+    }
+    dl.innerHTML = locs.map(l => `<option value="${l}">`).join('');
+  });
+
   updateAssetGroups();
 }
 
@@ -169,13 +195,20 @@ async function applyFilters() {
   const maxPrice    = parseInt(document.getElementById('filter-max-price')?.value) || 0;
   const watchOnly   = document.getElementById('filter-watchlist-only')?.checked;
 
+  // Auto-derive move_type from asset_group so filter is never conflicted
+  const autoMoveType = {
+    '2_wheeler': 'moveable', '4_wheeler': 'moveable', 'commercial_heavy': 'moveable',
+    'residential': 'non_moveable', 'commercial_land': 'non_moveable', 'land': 'non_moveable',
+  }[assetGroup] || moveType;
+
   activeFilters = {
-    zone_key: zoneKey,
+    zone_key:    zoneKey,
     public_area: area,
-    move_type: moveType,
+    move_type:   autoMoveType,
     asset_group: assetGroup,
-    item_kind: itemKind,
+    item_kind:   itemKind,
   };
+  // Remove empty keys so they don't go to backend as filters
   Object.keys(activeFilters).forEach(k => { if (!activeFilters[k]) delete activeFilters[k]; });
 
   try {

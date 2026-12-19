@@ -52,27 +52,33 @@ class Settings:
         "ZONE1_MG_ROAD": {
             "label": "Zone 1 — MG Road (CBD)",
             "short": "MG Road",
-            "color": "#2ecc71",       # Green
+            "color": "#2ecc71",
             "color_dark": "#1a8a4a",
             "localities": [
                 # North
                 "Cubbon Road", "Shivajinagar", "Tasker Town", "Commercial Street",
                 "Infantry Road", "Cunningham Road", "Vasanth Nagar",
+                "Sadashivanagar", "Malleshwaram", "Rajajinagar",
+                "Basaveshwara Nagar", "Vijayanagar", "Yeshwanthpur",
+                "Yeshwanthpura", "Peenya", "Tumkur Road", "Magadi Road",
                 # South
                 "Brigade Road", "Residency Road", "Ashok Nagar", "Shanthala Nagar",
                 "Richmond Town", "Langford Town", "Shanthi Nagar",
+                "Jayanagar", "JP Nagar", "J P Nagar", "Banashankari",
+                "Basavanagudi", "BTM Layout", "BTM",
                 # East
                 "Trinity Circle", "Ulsoor", "Halasuru", "Victoria Layout",
                 "Austin Town", "Cambridge Layout", "Indiranagar",
                 # West
                 "Church Street", "St Marks Road", "Lavelle Road",
                 "Vittal Mallya Road", "Kasturba Road", "Cubbon Park", "Vidhana Soudha",
+                "MG Road", "M G Road", "Jaya Chamarajendra Road",
             ],
         },
         "ZONE2_ELECTRONIC_CITY": {
             "label": "Zone 2 — Electronic City",
             "short": "Electronic City",
-            "color": "#e67e22",       # Orange
+            "color": "#e67e22",
             "color_dark": "#a05000",
             "localities": [
                 # South
@@ -80,71 +86,76 @@ class Settings:
                 # East
                 "Electronic City Phase 1", "Electronic City Phase 2",
                 "Veerasandra", "Huskur", "Rayasandra", "Anekal Road", "Dommasandra",
+                "Anekal",
                 # West
                 "Neeladri Nagar", "Bettadasanapura", "Hulimavu", "Begur",
-                "Koppa Gate", "Jigani",
+                "Koppa Gate", "Jigani", "Gottigere", "Hongasandra",
                 # North border
-                "Konappana Agrahara", "Singasandra", "Kudlu Gate", "Bommanahalli",
-                "Hosur Road",
+                "Konappana Agrahara", "Singasandra", "Kudlu Gate", "Kudlu",
+                "Bommanahalli", "Hosur Road", "Bannerghatta Road", "Bannerghatta",
             ],
         },
         "ZONE3_SARJAPUR": {
             "label": "Zone 3 — Sarjapur Road",
             "short": "Sarjapur Road",
-            "color": "#9b59b6",       # Purple
+            "color": "#9b59b6",
             "color_dark": "#6c3483",
             "localities": [
                 # South
-                "Haralur Road", "Kasavanahalli", "Hadosiddapura",
-                "Choodasandra", "Gattahalli", "Kodathi",
+                "Haralur Road", "Haralur", "Harlur", "Kasavanahalli",
+                "Hadosiddapura", "Choodasandra", "Gattahalli", "Kodathi",
                 # East
                 "Carmelaram", "Doddakannelli", "Kaikondrahalli", "Sulikunte",
-                "Sarjapur Town", "Chambenahalli",
+                "Sarjapur Town", "Sarjapur Road", "Sarjapur", "Chambenahalli",
                 # West
-                "Bellandur", "Iblur Junction", "Agara", "HSR Layout",
-                "Jakkasandra", "Koramangala",
+                "Bellandur", "Iblur Junction", "Iblur", "Agara",
+                "HSR Layout", "HSR", "Jakkasandra", "Koramangala",
+                "BTM Layout", "Silk Board",
                 # North
-                "Kadubeesanahalli", "Panathur", "Devarabeesanahalli", "ORR",
-                "Marathahalli",
+                "Kadubeesanahalli", "Panathur", "Devarabeesanahalli",
+                "ORR", "Outer Ring Road", "Marathahalli",
             ],
         },
         "ZONE4_WHITEFIELD": {
             "label": "Zone 4 — Whitefield",
             "short": "Whitefield",
-            "color": "#00bcd4",       # Aqua
+            "color": "#00bcd4",
             "color_dark": "#007a8c",
             "localities": [
                 # South
-                "Varthur Kodi", "Ramagondanahalli", "Siddapura", "Borewell Road",
-                "Thubarahalli", "Gunjur", "Varthur",
+                "Varthur Kodi", "Varthur", "Ramagondanahalli", "Siddapura",
+                "Borewell Road", "Thubarahalli", "Gunjur",
                 # East
-                "Kadugodi", "Hopefarm Junction", "Channasandra", "Seegehalli",
-                "Kannamangala", "Soukya Road", "Hoskote",
+                "Kadugodi", "Hopefarm Junction", "Hopefarm", "Channasandra",
+                "Seegehalli", "Kannamangala", "Soukya Road", "Hoskote",
                 # West
                 "Hoodi", "Mahadevapura", "Brookefield", "AECS Layout",
                 "Kundalahalli", "Doddanekkundi", "Garudacharpalya",
                 # North
-                "Pattandur Agrahara", "Nallurhalli", "KR Puram",
-                "ITPL", "EPIP Zone", "Whitefield Main Road",
+                "Pattandur Agrahara", "Nallurhalli", "KR Puram", "K R Puram",
+                "ITPL", "EPIP Zone", "EPIP", "Whitefield Main Road", "Whitefield",
+                "KR Puram Hobli",
             ],
         },
         "ZONE5_DEVANAHALLI": {
             "label": "Zone 5 — Devanahalli Airport",
             "short": "Devanahalli",
-            "color": "#34495e",       # Dark slate
+            "color": "#34495e",
             "color_dark": "#1a2530",
             "localities": [
                 # South
-                "Sadahalli Gate", "Chikkajala", "Bettahalsoor", "Vidyanagar Cross",
-                "Bagalur", "Yelahanka", "Jakkur",
+                "Sadahalli Gate", "Sadahalli", "Chikkajala", "Bettahalsoor",
+                "Vidyanagar Cross", "Bagalur", "Yelahanka", "Jakkur",
+                "Hebbal", "Kogilu", "Thanisandra", "Kalyan Nagar",
+                "RT Nagar", "Banaswadi", "Vidyaranyapura",
                 # East
-                "Devanahalli Town", "Boodihal", "Budigere Cross", "Mandur",
-                "Sulibele", "Aerospace Park", "KIADB",
+                "Devanahalli Town", "Devanahalli", "Boodihal", "Budigere Cross",
+                "Budigere", "Mandur", "Sulibele", "Aerospace Park", "KIADB",
                 # West
-                "Rajankunte", "Doddaballapur Road", "IVC Road",
+                "Rajankunte", "Doddaballapur Road", "Doddaballapur", "IVC Road",
                 "Hegganahalli", "Meenakunte",
                 # North
-                "Avathi", "Nandi Hills", "Karahalli", "Chikkaballapur Road",
+                "Avathi", "Nandi Hills", "Karahalli",
                 "Kempegowda International Airport",
             ],
         },
