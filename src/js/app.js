@@ -91,6 +91,26 @@ function initNav() {
     });
   });
 
+  // Zone buttons and Direction buttons
+  document.querySelectorAll('.zone-btn[data-zone]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.zone-btn[data-zone]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const zoneEl = document.getElementById('filter-zone');
+      if (zoneEl) zoneEl.value = btn.dataset.zone || '';
+      zoneEl?.dispatchEvent(new Event('change'));
+    });
+  });
+
+  document.querySelectorAll('.dir-btn[data-dir]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.dir-btn[data-dir]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const dirEl = document.getElementById('filter-direction');
+      if (dirEl) { dirEl.value = btn.dataset.dir || ''; dirEl.dispatchEvent(new Event('change')); }
+    });
+  });
+
   // Modals
   document.querySelectorAll('.modal-overlay').forEach(overlay => {
     overlay.addEventListener('click', (e) => {

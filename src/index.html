@@ -102,6 +102,15 @@
         <button class="zone-btn" data-zone="ZONE4_WHITEFIELD" style="--zone-color:#00bcd4">🔵 Whitefield</button>
         <button class="zone-btn" data-zone="ZONE5_DEVANAHALLI" style="--zone-color:#34495e">⚫ Devanahalli</button>
       </div>
+      <!-- Direction quick-filter buttons -->
+      <div class="zone-compass" style="margin-top:10px;">
+        <span style="color:#b8ccee;font-size:12px;align-self:center;">Direction:</span>
+        <button class="zone-btn dir-btn" data-dir="">All</button>
+        <button class="zone-btn dir-btn" data-dir="North">↑ North</button>
+        <button class="zone-btn dir-btn" data-dir="South">↓ South</button>
+        <button class="zone-btn dir-btn" data-dir="East">→ East</button>
+        <button class="zone-btn dir-btn" data-dir="West">← West</button>
+      </div>
     </div>
   </div>
 
@@ -126,7 +135,7 @@
 
     <!-- Filters -->
     <div class="filter-panel">
-      <div class="filter-row has-search">
+      <div class="filter-row" style="grid-template-columns: 2fr repeat(auto-fill, minmax(140px, 1fr))">
         <div class="filter-group">
           <label>Search</label>
           <input type="text" id="filter-search" placeholder="Title, bank, area…">
@@ -140,6 +149,28 @@
             <option value="ZONE3_SARJAPUR">🟣 Zone 3 — Sarjapur Road</option>
             <option value="ZONE4_WHITEFIELD">🔵 Zone 4 — Whitefield</option>
             <option value="ZONE5_DEVANAHALLI">⚫ Zone 5 — Devanahalli Airport</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Corridor</label>
+          <select id="filter-corridor">
+            <option value="">All Corridors</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Direction</label>
+          <select id="filter-direction">
+            <option value="">All Directions</option>
+            <option value="North">↑ North</option>
+            <option value="South">↓ South</option>
+            <option value="East">→ East</option>
+            <option value="West">← West</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Locality</label>
+          <select id="filter-locality-select">
+            <option value="">All Localities</option>
           </select>
         </div>
         <div class="filter-group">

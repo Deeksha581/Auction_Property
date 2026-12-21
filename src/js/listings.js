@@ -61,6 +61,70 @@ const ITEM_KIND_LABEL = {
   gold_valuables:     'Gold / Valuables',
   equipment:          'Equipment / Tools',
 };
+// ── Corridor / Direction / Locality taxonomy (5 Bengaluru corridors) ─────────
+const CORRIDOR_DATA = {
+  'ZONE1_MG_ROAD': {
+    label: 'CBD 1 — MG Road (Central Business District)',
+    zone_key: 'ZONE1_MG_ROAD',
+    directions: {
+      'North': ['Cubbon Road','Shivajinagar','Tasker Town','Commercial Street','Infantry Road','Cunningham Road','Vasanth Nagar'],
+      'South': ['Brigade Road','Residency Road','Ashok Nagar','Shanthala Nagar','Richmond Town','Langford Town','Shanthi Nagar'],
+      'East':  ['Trinity Circle','Ulsoor','Halasuru','Victoria Layout','Austin Town','Cambridge Layout','Indiranagar'],
+      'West':  ['Church Street','St. Marks Road','Lavelle Road','Vittal Mallya Road','Kasturba Road','Cubbon Park','Vidhana Soudha'],
+    },
+  },
+  'ZONE2_ELECTRONIC_CITY': {
+    label: 'Zone 2 — Electronic City (Hosur Road Corridor)',
+    zone_key: 'ZONE2_ELECTRONIC_CITY',
+    directions: {
+      'North': ['Konappana Agrahara','Singasandra','Kudlu Gate','Bommanahalli'],
+      'South': ['Bommasandra Industrial Area','Hebbagodi','Chandapura','Surya City','Attibele'],
+      'East':  ['Electronic City Phase 2','Veerasandra','Huskur','Rayasandra','Anekal Road','Dommasandra'],
+      'West':  ['Neeladri Nagar','Bettadasanapura','Hulimavu','Begur','Koppa Gate','Jigani'],
+    },
+  },
+  'ZONE3_SARJAPUR': {
+    label: 'Zone 3 — Sarjapur Road (ORR–Bellandur to Sarjapur Town)',
+    zone_key: 'ZONE3_SARJAPUR',
+    directions: {
+      'North': ['Kadubeesanahalli','Panathur','Devarabeesanahalli','Marathahalli'],
+      'South': ['Haralur Road','Kasavanahalli','Hadosiddapura','Choodasandra','Gattahalli','Kodathi'],
+      'East':  ['Carmelaram','Doddakannelli','Kaikondrahalli','Sulikunte','Dommasandra','Sarjapur Town','Chambenahalli'],
+      'West':  ['Bellandur','Iblur Junction','Agara','HSR Layout','Jakkasandra','Koramangala'],
+    },
+  },
+  'ZONE4_WHITEFIELD': {
+    label: 'Zone 4 — Whitefield (ITPL & EPIP Zone)',
+    zone_key: 'ZONE4_WHITEFIELD',
+    directions: {
+      'North': ['Pattandur Agrahara','Nallurhalli','KR Puram'],
+      'South': ['Varthur Kodi','Ramagondanahalli','Siddapura','Borewell Road','Thubarahalli','Gunjur','Varthur'],
+      'East':  ['Kadugodi','Hopefarm Junction','Channasandra','Seegehalli','Kannamangala','Soukya Road','Hoskote'],
+      'West':  ['Hoodi','Mahadevapura','Brookefield','AECS Layout','Kundalahalli','Doddanekkundi','Garudacharpalya'],
+    },
+  },
+  'ZONE5_DEVANAHALLI': {
+    label: 'Zone 5 — Devanahalli (Airport Corridor)',
+    zone_key: 'ZONE5_DEVANAHALLI',
+    directions: {
+      'North': ['Avathi','Nandi Hills','Karahalli'],
+      'South': ['Sadahalli Gate','Chikkajala','Bettahalsoor','Vidyanagar Cross','Bagalur','Yelahanka','Jakkur'],
+      'East':  ['Devanahalli Town','Boodihal','Budigere Cross','Mandur','Sulibele','Aerospace Park (KIADB)'],
+      'West':  ['Rajankunte','Doddaballapur Road','IVC Road','Hegganahalli','Meenakunte'],
+    },
+  },
+};
+
+// Build a flat locality → { zone_key, direction } lookup for card display
+const LOCALITY_TO_ZONE = {};
+Object.entries(CORRIDOR_DATA).forEach(([zk, corridor]) => {
+  Object.entries(corridor.directions).forEach(([dir, locs]) => {
+    locs.forEach(loc => {
+      LOCALITY_TO_ZONE[loc.toLowerCase()] = { zone_key: zk, direction: dir };
+    });
+  });
+});
+
 const STATUS_CLASS = {
   'Live Bidding':     'live',
   'Upcoming':         'upcoming',
@@ -79,6 +143,9 @@ let currentListingId = null;
 // ── Init ──────────────────────────────────────────────────────────────────────
 export async function initListings() {
   buildFilterDropdowns();
+  _updateCorridorDropdown('');
+  _updateDirectionDropdown('', '');
+  _updateLocalityDropdown('', '', '');
   bindFilterEvents();
   await loadListings();
   loadWatchlist();
@@ -146,12 +213,15 @@ function buildFilterDropdowns() {
   moveType.addEventListener('change', updateAssetGroups);
   assetGroup.addEventListener('change', updateItemKinds);
 
-  // When zone changes, update locality dropdown with that zone's localities
+  // When zone changes, update corridor + locality dropdown
   document.getElementById('filter-zone')?.addEventListener('change', function() {
     const zk = this.value;
+    _updateCorridorDropdown(zk);
+    _updateDirectionDropdown(zk, '');
+    _updateLocalityDropdown(zk, '', '');
     const areaInput = document.getElementById('filter-area');
-    if (areaInput) areaInput.value = ''; // clear old area
-    // Optionally update a datalist for area autocomplete
+    if (areaInput) areaInput.value = '';
+    // Update locality datalist
     const zones = window._ZONES || {};
     const locs = zones[zk]?.localities || [];
     let dl = document.getElementById('locality-datalist');
@@ -164,7 +234,64 @@ function buildFilterDropdowns() {
     dl.innerHTML = locs.map(l => `<option value="${l}">`).join('');
   });
 
+  document.getElementById('filter-corridor')?.addEventListener('change', function() {
+    const zk = document.getElementById('filter-zone')?.value || '';
+    _updateDirectionDropdown(zk, this.value);
+    _updateLocalityDropdown(zk, this.value, '');
+  });
+
+  document.getElementById('filter-direction')?.addEventListener('change', function() {
+    const zk  = document.getElementById('filter-zone')?.value || '';
+    const cor = document.getElementById('filter-corridor')?.value || '';
+    _updateLocalityDropdown(zk, cor, this.value);
+  });
+
   updateAssetGroups();
+}
+
+// ── Corridor / Direction / Locality cascade helpers ───────────────────────────
+function _updateCorridorDropdown(zoneKey) {
+  const el = document.getElementById('filter-corridor');
+  if (!el) return;
+  el.innerHTML = '<option value="">All Corridors</option>';
+  Object.entries(CORRIDOR_DATA).forEach(([zk, cor]) => {
+    if (!zoneKey || zoneKey === zk) {
+      el.innerHTML += `<option value="${zk}">${cor.label}</option>`;
+    }
+  });
+}
+
+function _updateDirectionDropdown(zoneKey, corridorKey) {
+  const el = document.getElementById('filter-direction');
+  if (!el) return;
+  el.innerHTML = '<option value="">All Directions</option>';
+  const dirs = new Set();
+  Object.entries(CORRIDOR_DATA).forEach(([zk, cor]) => {
+    if (zoneKey && zoneKey !== zk) return;
+    if (corridorKey && corridorKey !== zk) return;
+    Object.keys(cor.directions).forEach(d => dirs.add(d));
+  });
+  ['North','South','East','West'].forEach(d => {
+    if (dirs.has(d)) el.innerHTML += `<option value="${d}">${d}</option>`;
+  });
+}
+
+function _updateLocalityDropdown(zoneKey, corridorKey, direction) {
+  const el = document.getElementById('filter-locality-select');
+  if (!el) return;
+  el.innerHTML = '<option value="">All Localities</option>';
+  const locs = new Set();
+  Object.entries(CORRIDOR_DATA).forEach(([zk, cor]) => {
+    if (zoneKey && zoneKey !== zk) return;
+    if (corridorKey && corridorKey !== zk) return;
+    Object.entries(cor.directions).forEach(([dir, localities]) => {
+      if (direction && direction !== dir) return;
+      localities.forEach(l => locs.add(l));
+    });
+  });
+  [...locs].sort().forEach(l => {
+    el.innerHTML += `<option value="${l}">${l}</option>`;
+  });
 }
 
 function bindFilterEvents() {
@@ -172,6 +299,9 @@ function bindFilterEvents() {
   document.getElementById('btn-clear-filters')?.addEventListener('click', clearFilters);
   document.getElementById('filter-search')?.addEventListener('input', debounce(applyFilters, 350));
   document.getElementById('filter-watchlist-only')?.addEventListener('change', applyFilters);
+  document.getElementById('filter-corridor')?.addEventListener('change', applyFilters);
+  document.getElementById('filter-direction')?.addEventListener('change', applyFilters);
+  document.getElementById('filter-locality-select')?.addEventListener('change', applyFilters);
 
   // Zone buttons in hero — use zone_key
   document.querySelectorAll('.zone-btn').forEach((btn) => {
@@ -187,6 +317,9 @@ function bindFilterEvents() {
 
 async function applyFilters() {
   const zoneKey     = document.getElementById('filter-zone')?.value || '';
+  const corridor    = document.getElementById('filter-corridor')?.value || '';
+  const direction   = document.getElementById('filter-direction')?.value || '';
+  const locality    = document.getElementById('filter-locality-select')?.value || '';
   const area        = document.getElementById('filter-area')?.value?.trim() || '';
   const moveType    = document.getElementById('filter-move-type')?.value || '';
   const assetGroup  = document.getElementById('filter-asset-group')?.value || '';
@@ -203,13 +336,70 @@ async function applyFilters() {
 
   activeFilters = {
     zone_key:    zoneKey,
-    public_area: area,
+    public_area: area || locality,   // locality-select feeds into public_area search
     move_type:   autoMoveType,
     asset_group: assetGroup,
     item_kind:   itemKind,
   };
   // Remove empty keys so they don't go to backend as filters
   Object.keys(activeFilters).forEach(k => { if (!activeFilters[k]) delete activeFilters[k]; });
+
+  try {
+    const data = await api.listings(activeFilters);
+    let filtered = data;
+
+    // Client-side: apply corridor, direction, locality from CORRIDOR_DATA
+    if (corridor) {
+      const corData = CORRIDOR_DATA[corridor];
+      if (corData) {
+        const allLocsInCorridor = new Set(
+          Object.values(corData.directions).flat().map(l => l.toLowerCase())
+        );
+        filtered = filtered.filter(l =>
+          allLocsInCorridor.has((l.public_area || '').toLowerCase()) ||
+          Object.values(corData.directions).flat().some(loc =>
+            (l.title + ' ' + (l.public_area || '')).toLowerCase().includes(loc.toLowerCase())
+          )
+        );
+      }
+    }
+
+    if (direction && corridor) {
+      const dirLocs = CORRIDOR_DATA[corridor]?.directions[direction] || [];
+      if (dirLocs.length) {
+        const dirSet = new Set(dirLocs.map(l => l.toLowerCase()));
+        filtered = filtered.filter(l =>
+          dirSet.has((l.public_area || '').toLowerCase()) ||
+          dirLocs.some(loc =>
+            (l.title + ' ' + (l.public_area || '')).toLowerCase().includes(loc.toLowerCase())
+          )
+        );
+      }
+    }
+
+    if (locality) {
+      filtered = filtered.filter(l =>
+        (l.public_area || '').toLowerCase().includes(locality.toLowerCase()) ||
+        (l.title || '').toLowerCase().includes(locality.toLowerCase())
+      );
+    }
+
+    if (search) {
+      filtered = filtered.filter(l =>
+        (l.title + l.bank_name + l.public_area + l.specs_summary)
+          .toLowerCase().includes(search)
+      );
+    }
+    if (maxPrice > 0) {
+      filtered = filtered.filter(l => l.base_price <= maxPrice);
+    }
+    if (watchOnly) {
+      filtered = filtered.filter(l => watchedIds.has(l.id));
+    }
+
+    allListings = filtered;
+    renderListings(filtered);
+  } catch (e) {
 
   try {
     const data = await api.listings(activeFilters);
@@ -236,13 +426,18 @@ async function applyFilters() {
 }
 
 function clearFilters() {
-  ['filter-zone','filter-area','filter-move-type','filter-asset-group','filter-item-kind',
+  ['filter-zone','filter-corridor','filter-direction','filter-locality-select',
+   'filter-area','filter-move-type','filter-asset-group','filter-item-kind',
    'filter-search','filter-max-price'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
   document.getElementById('filter-watchlist-only').checked = false;
   document.querySelectorAll('.zone-btn').forEach(b => b.classList.remove('active'));
+  // Re-populate corridor/direction/locality with all options
+  _updateCorridorDropdown('');
+  _updateDirectionDropdown('', '');
+  _updateLocalityDropdown('', '', '');
   applyFilters();
 }
 
@@ -346,6 +541,7 @@ function renderCard(l) {
         <span class="tag tag-gray">${ITEM_KIND_LABEL[l.item_kind] || l.item_kind}</span>
         ${l.power_type === 'electric' ? '<span class="tag tag-green">⚡ Electric</span>' : ''}
         ${l.possession_type === 'Physical' ? '<span class="tag tag-gold">Physical Possession</span>' : '<span class="tag tag-orange">Symbolic</span>'}
+        ${_getDirectionTag(l.public_area)}
       </div>
       <div class="card-title">${l.title}</div>
       <div class="card-bank">🏦 ${l.bank_name} &nbsp;·&nbsp; Ref: ${l.notice_code}</div>
@@ -680,3 +876,17 @@ window.disputeBid = async function(bidId) {
     toast('Bid flagged for admin review.', 'success');
   } catch (e) { toast(e.message, 'error'); }
 };
+
+// ── Direction tag helper ──────────────────────────────────────────────────────
+function _getDirectionTag(area) {
+  if (!area) return '';
+  const areaLower = area.toLowerCase();
+  for (const [loc, info] of Object.entries(LOCALITY_TO_ZONE)) {
+    if (areaLower.includes(loc) || loc.includes(areaLower)) {
+      const dirColors = { North: 'tag-blue', South: 'tag-green', East: 'tag-gold', West: 'tag-orange' };
+      const dirIcons  = { North: '↑', South: '↓', East: '→', West: '←' };
+      return `<span class="tag ${dirColors[info.direction] || 'tag-gray'}">${dirIcons[info.direction] || ''} ${info.direction}</span>`;
+    }
+  }
+  return '';
+}
