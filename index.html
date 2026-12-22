@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BidBengaluru — Bank Auction Portal</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
       --navy: #0a2540;
@@ -114,6 +116,11 @@
     .modal { position: fixed; inset: 0; background: rgba(10,37,64,0.9); display: flex; align-items: center; justify-content: center; z-index: 200; padding: 20px; }
     .modal img { max-width: 95vw; max-height: 90vh; border-radius: 8px; border: 2px solid #fff; }
     .modal.hidden { display: none; }
+    .map-panel { margin-top: 18px; border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: #f8fbff; }
+    .map-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .leaflet-box { width: 100%; height: 360px; border-radius: 8px; border: 1px solid #bfdbfe; z-index: 1; }
+    .mini-leaflet-box { width: 100%; height: 240px; border-radius: 8px; border: 1px solid #93c5fd; margin-top: 8px; z-index: 1; }
+    .coord-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 8px; }
   </style>
 </head>
 <body>
@@ -202,6 +209,24 @@
             <label for="localityFilter">Bengaluru Location / Locality</label>
             <select id="localityFilter" onchange="renderListings()">
               <option value="all">Any Location in Bengaluru</option>
+            </select>
+          </div>
+
+          <div class="cascade-field">
+            <label for="corridorFilter">Auction corridor</label>
+            <select id="corridorFilter" onchange="populateLocalityOptions(); renderListings()">
+              <option value="all">All five Bengaluru corridors</option>
+              <option value="CBD">CBD / MG Road</option>
+              <option value="E_CITY">Electronic City / Hosur Road</option>
+              <option value="SARJAPUR">Sarjapur Road</option>
+              <option value="WHITEFIELD">Whitefield / ITPL</option>
+              <option value="DEVANAHALLI">Devanahalli / Airport</option>
+            </select>
+          </div>
+          <div class="cascade-field">
+            <label for="directionFilter">Direction within corridor</label>
+            <select id="directionFilter" onchange="populateLocalityOptions(); renderListings()">
+              <option value="all">All directions</option><option value="North">North</option><option value="South">South</option><option value="East">East</option><option value="West">West</option>
             </select>
           </div>
 
@@ -295,6 +320,29 @@
 
     <div class="card" id="add-listing">
       <h2>Add New Auction Listing</h2>
+      <div class="form-group" style="max-width:520px;margin-bottom:18px;">
+        <label for="adminKeyInput">Admin key (configured by site administrator)</label>
+        <div class="inline-row"><input type="password" id="adminKeyInput" autocomplete="current-password" placeholder="Enter ADMIN_API_KEY" /><button type="button" class="btn btn-sm btn-navy" onclick="activateAdmin()">Unlock Admin</button></div>
+        <small id="adminStatus">Admin tools stay locked until a valid server key is entered.</small>
+      </div>
+      <div class="cascade-panel">
+        <div class="cascade-head">
+          <span class="cascade-title">Admin Exact Map Pin Editor (URL Parser + Click-to-Pin Map)</span>
+          <button type="button" class="btn btn-sm btn-outline" onclick="parseAdminPinUrl()">Parse Google Maps URL</button>
+        </div>
+        <div class="inline-row">
+          <select id="adminPinListing" onchange="syncAdminMapToSelectedListing()"><option value="">Select listing</option></select>
+          <input type="url" id="adminMapPin" placeholder="Paste official Google Maps link from auction notice" />
+          <button type="button" class="btn btn-sm" onclick="saveAdminMapPin()">Save Pin</button>
+        </div>
+        <div class="coord-grid">
+          <div class="form-group"><label for="adminLat">Latitude</label><input type="number" step="0.000001" id="adminLat" placeholder="Click map or parse link" onchange="moveAdminPinFromInputs()" /></div>
+          <div class="form-group"><label for="adminLng">Longitude</label><input type="number" step="0.000001" id="adminLng" placeholder="Click map or parse link" onchange="moveAdminPinFromInputs()" /></div>
+        </div>
+        <div id="adminMiniMap" class="mini-leaflet-box"></div>
+        <small>Set an exact pin only from the official auction notice. Without verified coordinates, the buyer map stays approximate.</small>
+        <div id="adminPinMsg" class="banner hidden"></div>
+      </div>
       <form onsubmit="submitListing(event)">
         <div class="form-grid">
           <div class="form-group">
@@ -398,6 +446,10 @@
             <label>Video Link (Optional — leave blank for none)</label>
             <input type="text" id="newVideo" placeholder="Leave blank if no video link" />
           </div>
+          <div class="form-group">
+            <label>Exact Google Maps pin/link (admin)</label>
+            <input type="url" id="newMapUrl" placeholder="Paste bank notice map pin / Google Maps link" />
+          </div>
         </div>
         <button type="submit" class="btn">Publish Listing</button>
       </form>
@@ -449,6 +501,14 @@
           <button type="button" class="btn" onclick="paySelectedFee()">Process Payment</button>
         </div>
         <div id="payMsg" class="banner hidden"></div>
+      <div id="mapReveal" class="map-panel hidden">
+        <div class="map-toolbar">
+          <div><h3 id="mapTitle" style="margin:0;">Subscribed location access</h3><p id="mapAccuracy" style="color:var(--muted);margin:2px 0 0;font-size:13px;"></p></div>
+          <a id="mapExternalLink" class="btn btn-sm btn-navy" target="_blank" rel="noopener">Open in Google Maps</a>
+        </div>
+        <div id="subscriptionLeafletMap" class="leaflet-box hidden"></div>
+        <iframe id="locationMap" title="Auction property map" width="100%" height="360" style="border:0;border-radius:8px;margin-top:10px" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
       </div>
     </div>
 
@@ -619,12 +679,51 @@
       "delivery_van", "goods_pickup", "lorry_truck", "bus", "construction_earthmoving"
     ]);
 
+    const BLR_CORRIDORS = {
+      CBD: { label: "CBD / MG Road", dirs: {
+        North: "Cubbon Road|Shivajinagar|Tasker Town|Commercial Street|Infantry Road|Cunningham Road|Vasanth Nagar",
+        South: "Brigade Road|Residency Road|Ashok Nagar|Shanthala Nagar|Richmond Town|Langford Town|Shanthi Nagar",
+        East: "Trinity Circle|Ulsoor (Halasuru)|Victoria Layout|Austin Town|Cambridge Layout|Indiranagar (border)",
+        West: "Church Street|St. Marks Road|Lavelle Road|Vittal Mallya Road|Kasturba Road|Cubbon Park|Vidhana Soudha"
+      }},
+      E_CITY: { label: "Electronic City / Hosur Road", dirs: {
+        South: "Bommasandra Industrial Area|Hebbagodi|Chandapura|Surya City|Attibele",
+        East: "Electronic City Phase 2|Veerasandra|Huskur|Rayasandra|Anekal Road|Dommasandra",
+        West: "Neeladri Nagar|Bettadasanapura|Hulimavu|Begur|Koppa Gate|Jigani",
+        North: "Konappana Agrahara|Singasandra|Kudlu Gate|Bommanahalli"
+      }},
+      SARJAPUR: { label: "Sarjapur Road", dirs: {
+        South: "Haralur Road|Kasavanahalli|Hadosiddapura|Choodasandra|Gattahalli|Kodathi",
+        East: "Carmelaram|Doddakannelli|Kaikondrahalli (east side)|Sulikunte|Dommasandra|Sarjapur Town|Chambenahalli",
+        West: "Bellandur|Iblur Junction|Agara|HSR Layout (Sectors 1–3)|Jakkasandra|Koramangala (1st & 4th Blocks)",
+        North: "Kadubeesanahalli|Panathur|Devarabeesanahalli"
+      }},
+      WHITEFIELD: { label: "Whitefield / ITPL", dirs: {
+        South: "Varthur Kodi|Ramagondanahalli|Siddapura|Borewell Road|Thubarahalli|Gunjur|Varthur",
+        East: "Kadugodi|Hopefarm Junction|Channasandra|Seegehalli|Kannamangala|Soukya Road|Hoskote",
+        West: "Hoodi|Mahadevapura|Brookefield|AECS Layout|Kundalahalli|Doddanekkundi|Garudacharpalya",
+        North: "Pattandur Agrahara|Nallurhalli|KR Puram"
+      }},
+      DEVANAHALLI: { label: "Devanahalli / Airport", dirs: {
+        South: "Sadahalli Gate|Chikkajala|Bettahalsoor|Vidyanagar Cross|Bagalur|Yelahanka|Jakkur|Vidyaranyapura|Swaghat Layout",
+        East: "Devanahalli Town|Boodihal|Budigere Cross|Mandur|Sulibele|Aerospace Park (KIADB)",
+        West: "Rajankunte|Doddaballapur Road|IVC Road|Hegganahalli|Meenakunte",
+        North: "Avathi|Nandi Hills base|Karahalli"
+      }}
+    };
     let allListings = [];
     let savedIds = new Set();
     let currentUser = null;
     let accessToken = "";
+    let adminKey = sessionStorage.getItem("blrAdminKey") || "";
     let faceImageBase64 = "";
     let selectedZone = "all";
+    let activeMapListingId = null;
+    let subscriptionUnlocked = false;
+    let subscriptionLeafletMap = null;
+    let subscriptionLeafletMarker = null;
+    let adminLeafletMap = null;
+    let adminLeafletMarker = null;
 
     function formatINR(num) {
       return "\u20B9" + Number(num || 0).toLocaleString("en-IN");
@@ -633,7 +732,98 @@
     function authHeaders(extra = {}) {
       const headers = { "Content-Type": "application/json", ...extra };
       if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
+      if (adminKey) headers["X-Admin-Key"] = adminKey;
       return headers;
+    }
+
+    function parseCoordsFromUrl(url) {
+      if (!url) return null;
+      const match = url.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/) || url.match(/[?&](?:q|query|ll)=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/) || url.match(/(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+      if (!match) return null;
+      const lat = Number(match[1]), lng = Number(match[2]);
+      return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? {lat, lng} : null;
+    }
+
+    function initAdminMiniMap(lat = null, lng = null) {
+      const mapNode = document.getElementById("adminMiniMap");
+      if (!mapNode || !window.L) return;
+      const hasPin = Number.isFinite(lat) && Number.isFinite(lng);
+      const center = hasPin ? [lat, lng] : [12.9716, 77.5946];
+      if (!adminLeafletMap) {
+        adminLeafletMap = L.map(mapNode).setView(center, hasPin ? 16 : 11);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {attribution:"&copy; OpenStreetMap"}).addTo(adminLeafletMap);
+        adminLeafletMap.on("click", event => setAdminPin(event.latlng.lat, event.latlng.lng));
+      }
+      adminLeafletMap.invalidateSize();
+      if (hasPin) setAdminPin(lat, lng, false);
+      else adminLeafletMap.setView(center, 11);
+    }
+
+    function setAdminPin(lat, lng, updateLink = true) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
+      document.getElementById("adminLat").value = lat.toFixed(6);
+      document.getElementById("adminLng").value = lng.toFixed(6);
+      if (updateLink) document.getElementById("adminMapPin").value = `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+      if (window.L && adminLeafletMap) {
+        if (!adminLeafletMarker) {
+          adminLeafletMarker = L.marker([lat, lng], {draggable:true}).addTo(adminLeafletMap);
+          adminLeafletMarker.on("dragend", () => { const point = adminLeafletMarker.getLatLng(); setAdminPin(point.lat, point.lng); });
+        } else adminLeafletMarker.setLatLng([lat, lng]);
+        adminLeafletMap.setView([lat, lng], 16);
+      }
+    }
+
+    function moveAdminPinFromInputs() {
+      const latValue = document.getElementById("adminLat").value, lngValue = document.getElementById("adminLng").value;
+      if (!latValue || !lngValue) return;
+      setAdminPin(Number(latValue), Number(lngValue));
+    }
+
+    function syncAdminMapToSelectedListing() {
+      const id = document.getElementById("adminPinListing").value;
+      const item = allListings.find(listing => String(listing.id) === String(id));
+      document.getElementById("adminMapPin").value = item?.map_url || "";
+      const coords = parseCoordsFromUrl(item?.map_url || "");
+      document.getElementById("adminLat").value = coords ? coords.lat.toFixed(6) : "";
+      document.getElementById("adminLng").value = coords ? coords.lng.toFixed(6) : "";
+      initAdminMiniMap(coords?.lat ?? null, coords?.lng ?? null);
+    }
+
+    function parseAdminPinUrl() {
+      const coords = parseCoordsFromUrl(document.getElementById("adminMapPin").value.trim());
+      if (!coords) return showMsg("adminPinMsg", "Could not read coordinates from that link. Click the map or enter coordinates from the auction notice.", false);
+      setAdminPin(coords.lat, coords.lng, false);
+      showMsg("adminPinMsg", `Coordinates found: ${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}. Save the pin to update this listing.`, true);
+    }
+
+    async function activateAdmin() {
+      adminKey = document.getElementById("adminKeyInput").value.trim();
+      const res = await fetch("/api/enquiries", { headers: authHeaders() });
+      if (!res.ok) { adminKey = ""; sessionStorage.removeItem("blrAdminKey"); return showMsg("adminStatus", "Admin key rejected or not configured on the server.", false); }
+      sessionStorage.setItem("blrAdminKey", adminKey);
+      document.getElementById("adminStatus").textContent = "Admin unlocked. Listing publishing and private enquiry management are available.";
+      renderLeads(await res.json());
+    }
+
+    async function saveAdminMapPin() {
+      if (!adminKey) return showMsg("adminStatus", "Unlock admin first.", false);
+      const id = document.getElementById("adminPinListing").value;
+      let map_url = document.getElementById("adminMapPin").value.trim();
+      const latValue = document.getElementById("adminLat").value, lngValue = document.getElementById("adminLng").value;
+      const lat = latValue ? Number(latValue) : NaN, lng = lngValue ? Number(lngValue) : NaN;
+      if (!id) return showMsg("adminPinMsg", "Choose the listing to update.", false);
+      if ((!map_url || !parseCoordsFromUrl(map_url)) && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+        map_url = `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+      }
+      if (!map_url) return showMsg("adminPinMsg", "Paste an official Google Maps link or choose coordinates on the map.", false);
+      const res = await fetch(`/api/listings/${id}/map-pin`, {method:"PATCH", headers:authHeaders(), body:JSON.stringify({map_url})});
+      const data = await res.json();
+      if (!res.ok) return showMsg("adminPinMsg", data.detail || "Could not save map pin.", false);
+      showMsg("adminPinMsg", "Official map link saved for this listing.", true);
+      const selected = allListings.find(listing => String(listing.id) === String(id));
+      if (selected) selected.map_url = map_url;
+      await loadInitialData();
+      if (activeMapListingId === String(id) && subscriptionUnlocked) revealSubscribedMap(allListings.find(listing => String(listing.id) === String(id)));
     }
 
     function showMsg(id, text, ok) {
@@ -717,12 +907,12 @@
     function populateLocalityOptions() {
       const locSel = document.getElementById("localityFilter");
       const currentVal = locSel.value;
+      const corridor = document.getElementById("corridorFilter").value;
+      const direction = document.getElementById("directionFilter").value;
       const areas = new Set();
-      allListings.forEach(item => {
-        if (item.location_or_yard && item.location_or_yard.trim()) {
-          areas.add(item.location_or_yard.trim());
-        }
-      });
+      Object.entries(BLR_CORRIDORS).filter(([key]) => corridor === "all" || key === corridor).forEach(([, zone]) =>
+        Object.entries(zone.dirs).filter(([dir]) => direction === "all" || dir === direction).forEach(([, names]) => names.split("|").forEach(n => areas.add(n)))
+      );
       locSel.innerHTML = `<option value="all">Any Location in Bengaluru</option>` +
         Array.from(areas).sort().map(loc => `<option value="${loc.toLowerCase()}">${loc}</option>`).join("");
       if ([...locSel.options].some(o => o.value === currentVal)) {
@@ -773,6 +963,9 @@
       document.querySelectorAll(".dir-btn").forEach(b => b.classList.remove("active"));
       document.getElementById("zoneFilter").value = "all";
       document.getElementById("localityFilter").value = "all";
+      document.getElementById("corridorFilter").value = "all";
+      document.getElementById("directionFilter").value = "all";
+      populateLocalityOptions();
       document.getElementById("moveSelect").value = "all";
       document.getElementById("powerSelect").value = "all";
       document.getElementById("searchInput").value = "";
@@ -805,12 +998,14 @@
     async function loadInitialData() {
       const [listRes, leadsRes, statsRes] = await Promise.all([
         fetch("/api/listings", { headers: authHeaders() }),
-        fetch("/api/enquiries", { headers: authHeaders() }),
+        adminKey ? fetch("/api/enquiries", { headers: authHeaders() }) : Promise.resolve({ok:false}),
         fetch("/api/stats")
       ]);
       if (listRes.ok) {
         const rawListings = await listRes.json();
         allListings = normalizeSeededListings(rawListings);
+        const pinSelect = document.getElementById("adminPinListing");
+        if (pinSelect) pinSelect.innerHTML = `<option value="">Select listing</option>` + allListings.map(x => `<option value="${x.id}">${x.notice_code || x.id} · ${x.title}</option>`).join("");
         document.getElementById("propCount").textContent = allListings.length;
         populateLocalityOptions();
         renderListings();
@@ -862,6 +1057,8 @@
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const zoneVal = document.getElementById("zoneFilter").value;
       const locVal = document.getElementById("localityFilter").value;
+      const corridorVal = document.getElementById("corridorFilter").value;
+      const directionVal = document.getElementById("directionFilter").value;
       const activeZone = zoneVal !== "all" ? zoneVal : selectedZone;
       const moveVal = document.getElementById("moveSelect").value;
       const groupVal = document.getElementById("groupSelect").value;
@@ -879,6 +1076,8 @@
         const itemZone = (item.zone || "").toUpperCase();
         const basePrice = Number(item.base_price || 0);
         const itemLocText = `${item.location_or_yard || ""} ${item.area || ""} ${item.title || ""}`.toLowerCase();
+        const corridorEntries = Object.entries(BLR_CORRIDORS).filter(([key]) => corridorVal === "all" || key === corridorVal);
+        const selectedPlaces = corridorEntries.flatMap(([, zone]) => Object.entries(zone.dirs).filter(([dir]) => directionVal === "all" || dir === directionVal).flatMap(([, names]) => names.split("|")));
 
         const matchQ = !q ||
           (item.title || "").toLowerCase().includes(q) ||
@@ -888,6 +1087,7 @@
           (item.specs_summary || "").toLowerCase().includes(q);
         const matchZone = activeZone === "all" || itemZone === activeZone;
         const matchLoc = locVal === "all" || itemLocText.includes(locVal);
+        const matchArea = (corridorVal === "all" && directionVal === "all") || selectedPlaces.some(place => itemLocText.includes(place.toLowerCase()));
         const matchMove = moveVal === "all" || itemMove === moveVal;
         const matchGroup = groupVal === "all" || itemGroup === groupVal;
         const matchKind = kindVal === "all" || itemKind === kindVal;
@@ -898,7 +1098,7 @@
 
         const matchBudget = budget === "all" || basePrice <= Number(budget);
         const matchWatch = !watchOnly || savedIds.has(item.id);
-        return matchQ && matchZone && matchLoc && matchMove && matchGroup && matchKind && matchPower && matchBudget && matchWatch;
+        return matchQ && matchZone && matchLoc && matchArea && matchMove && matchGroup && matchKind && matchPower && matchBudget && matchWatch;
       });
 
       const container = document.getElementById("listingsContainer");
@@ -962,6 +1162,7 @@
               <input type="number" id="bidInput-${item.id}" value="${minBid}" min="${minBid}" step="${inc}" />
               <button type="button" class="btn" onclick="placeBid(${item.id})">Place Bid</button>
               <button type="button" class="btn btn-sm btn-navy" onclick="loadBidHistory(${item.id})">View Bid Log</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="openListingLocation(${item.id})">View Location via Membership</button>
             </div>
             <div id="history-${item.id}"></div>
             <div id="bidMsg-${item.id}" class="banner hidden"></div>
@@ -1069,6 +1270,7 @@
         img1: document.getElementById("newImg1").value.trim(),
         img2: document.getElementById("newImg2").value.trim(),
         video: document.getElementById("newVideo").value.trim()
+        ,map_url: document.getElementById("newMapUrl").value.trim()
       };
       const res = await fetch("/api/listings", {
         method: "POST",
@@ -1080,6 +1282,7 @@
       showMsg("addListingMsg", `Listing #${data.id} published!`, true);
       event.target.reset();
       syncAddFormOptions();
+      initAdminMiniMap();
       loadInitialData();
     }
 
@@ -1093,7 +1296,54 @@
       });
       const data = await res.json();
       if (!res.ok) return showMsg("payMsg", data.detail || "Payment error.", false);
-      showMsg("payMsg", `Order ${data.order_id} recorded (${formatINR(data.amount_inr)}).`, true);
+      subscriptionUnlocked = true;
+      showMsg("payMsg", `Demo order ${data.order_id} recorded (${formatINR(data.amount_inr)}). Map preview unlocked in this local prototype.`, true);
+      const selected = allListings.find(item => String(item.id) === String(activeMapListingId));
+      revealSubscribedMap(selected || allListings.find(x => String(x.notice_code || "").includes("NM-101")) || allListings[0]);
+    }
+
+    function openListingLocation(id) {
+      activeMapListingId = String(id);
+      if (subscriptionUnlocked) return revealSubscribedMap(allListings.find(item => String(item.id) === activeMapListingId));
+      showMsg("payMsg", "Select a membership plan or payment option to open this listing’s location map.", false);
+      document.getElementById("subscriptions").scrollIntoView({behavior:"smooth",block:"start"});
+    }
+
+    function revealSubscribedMapById(id) {
+      activeMapListingId = String(id);
+      if (!subscriptionUnlocked) return openListingLocation(id);
+      revealSubscribedMap(allListings.find(item => String(item.id) === activeMapListingId));
+    }
+
+    function revealSubscribedMap(item) {
+      if (!item) return;
+      activeMapListingId = String(item.id);
+      const place = item.location_or_yard || item.title || "Bengaluru";
+      const coords = parseCoordsFromUrl(item.map_url || "");
+      const query = coords ? `${coords.lat},${coords.lng}` : `${place}, Bengaluru, Karnataka`;
+      const maps = item.map_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+      document.getElementById("mapTitle").textContent = `Location access · ${item.title || place}`;
+      document.getElementById("mapAccuracy").textContent = coords
+        ? `Admin-set coordinates: ${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}. Confirm against the official auction notice before visiting.`
+        : `Approximate locality view for ${place}. No coordinate pin is saved yet; an admin must add the official notice location.`;
+      const link = document.getElementById("mapExternalLink"); link.href = maps; link.textContent = "Open in Google Maps";
+      const leaf = document.getElementById("subscriptionLeafletMap"), frame = document.getElementById("locationMap");
+      if (coords && window.L) {
+        frame.classList.add("hidden"); leaf.classList.remove("hidden");
+        if (!subscriptionLeafletMap) {
+          subscriptionLeafletMap = L.map(leaf).setView([coords.lat, coords.lng], 15);
+          L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {attribution:"&copy; OpenStreetMap"}).addTo(subscriptionLeafletMap);
+          subscriptionLeafletMarker = L.marker([coords.lat, coords.lng]).addTo(subscriptionLeafletMap);
+        }
+        subscriptionLeafletMap.invalidateSize();
+        subscriptionLeafletMarker.setLatLng([coords.lat, coords.lng]).bindPopup(`${item.title || place}<br>${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}`).openPopup();
+        subscriptionLeafletMap.setView([coords.lat, coords.lng], 16);
+      } else {
+        leaf.classList.add("hidden"); frame.classList.remove("hidden");
+        frame.src = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&output=embed`;
+      }
+      document.getElementById("mapReveal").classList.remove("hidden");
+      document.getElementById("mapReveal").scrollIntoView({behavior:"smooth",block:"center"});
     }
 
     function paySelectedFee() {

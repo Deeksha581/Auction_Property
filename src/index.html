@@ -1,32 +1,32 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BidBengaluru — Bank Auction Properties & Assets | Bengaluru</title>
+  <title>BidBengaluru â€” Bank Auction Properties & Assets | Bengaluru</title>
   <meta name="description" content="Discover verified bank auction properties, cars, bikes and commercial vehicles across all Bengaluru zones. SARFAESI notices, live bidding, KYC verification.">
   <link rel="canonical" href="https://bidbengaluru.com/">
-  <link rel="stylesheet" href="/static/css/styles.css?v=3">
-  <!-- face-api.js for in-browser liveness detection (no photo uploaded — camera scan only) -->
+  <link rel="stylesheet" href="/static/css/styles.css?v=6">
+  <!-- face-api.js for in-browser liveness detection (no photo uploaded â€” camera scan only) -->
   <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <!-- Razorpay (loads only if real key is configured) -->
   <script defer src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </head>
 <body>
 
-<!-- ── Top Bar ──────────────────────────────────────────────────────────────── -->
+<!-- â”€â”€ Top Bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
 <div class="topbar">
-  <span>🏙️ Covering all Bengaluru zones · SARFAESI / DRT / Bank Recovery Assets</span>
+  <span>ðŸ™ï¸ Covering all Bengaluru zones Â· SARFAESI / DRT / Bank Recovery Assets</span>
   <div style="display:flex;align-items:center;gap:14px;">
-    <span>📞 1800-XXX-XXXX</span>
+    <span>ðŸ“ž 1800-XXX-XXXX</span>
     <div class="lang-toggle">
       <button class="lang-btn active" data-lang="en">EN</button>
-      <button class="lang-btn" data-lang="kn">ಕನ್ನಡ</button>
+      <button class="lang-btn" data-lang="kn">à²•à²¨à³à²¨à²¡</button>
     </div>
   </div>
 </div>
 
-<!-- ── Navigation ───────────────────────────────────────────────────────────── -->
+<!-- â”€â”€ Navigation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
 <nav class="navbar">
   <div class="nav-inner">
     <a class="nav-logo" href="/" data-section="listings">
@@ -34,15 +34,15 @@
       <span>Bid<span>Bengaluru</span></span>
     </a>
 
-    <button id="hamburger" aria-label="Menu">☰</button>
+    <button id="hamburger" aria-label="Menu">â˜°</button>
 
     <ul class="nav-links">
-      <li><a href="#" data-section="listings" class="active">🏷️ Listings</a></li>
-      <li><a href="#" data-section="kyc">🔐 Login / KYC</a></li>
-      <li><a href="#" data-section="plans">💎 Plans</a></li>
-      <li><a href="#" data-section="enquiries">📩 Enquire</a></li>
-      <li><a href="#" data-section="my-activity">📋 My Activity</a></li>
-      <li id="nav-admin-link" class="hidden"><a href="/admin" target="_blank">⚙️ Admin</a></li>
+      <li><a href="#" data-section="listings" class="active">ðŸ·ï¸ Listings</a></li>
+      <li><a href="#" data-section="kyc">ðŸ” Login / KYC</a></li>
+      <li><a href="#" data-section="plans">ðŸ’Ž Plans</a></li>
+      <li><a href="#" data-section="enquiries">ðŸ“© Enquire</a></li>
+      <li><a href="#" data-section="my-activity">ðŸ“‹ My Activity</a></li>
+      <li id="nav-admin-link" class="hidden"><a href="/admin" target="_blank">âš™ï¸ Admin</a></li>
       <li style="display:flex;align-items:center;"><a href="/admin" target="_blank" style="font-size:11px;color:#8aabcf;padding:4px 8px;">Admin</a></li>
       <li class="nav-cta"><a href="#" data-section="kyc" id="nav-login-btn">Sign In</a></li>
     </ul>
@@ -50,66 +50,67 @@
     <!-- Logged-in user info -->
     <div id="nav-user-info" class="nav-user-info hidden">
       <span class="user-mobile-display"></span>
-      <span class="kyc-badge not_started">KYC ⭕</span>
+      <span class="kyc-badge not_started">KYC â­•</span>
       <div style="position:relative;">
         <button class="notif-bell" id="notif-bell" onclick="this.classList.toggle('open')">
-          🔔
+          ðŸ””
           <span class="notif-count" id="notif-count" style="display:none">0</span>
           <div class="notif-dropdown" id="notif-list"></div>
         </button>
       </div>
+      <button class="btn btn-sm" id="btn-logout" style="margin-left:12px;padding:6px 16px;font-size:13px;background:#dc3545;color:white;border:none;border-radius:6px;cursor:pointer;">Logout</button>
     </div>
   </div>
 </nav>
 
-<!-- ── Toast Container ───────────────────────────────────────────────────────── -->
+<!-- â”€â”€ Toast Container â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
 <div id="toast-container"></div>
 
-<!-- ═══════════════════════════════════════════════════════════════
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
      SECTION: LISTINGS (default visible)
-═══════════════════════════════════════════════════════════════ -->
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
 <div id="section-listings" class="main-section">
 
   <!-- Hero -->
   <div class="hero">
     <div class="hero-content">
-      <span class="hero-eyebrow">🏦 SARFAESI · DRT · Bank Recovery Auctions</span>
-      <h1 id="hero-title">Bank Auction Properties & Assets — <span>Bengaluru</span></h1>
-      <p id="hero-sub">Verified SARFAESI notices · Live bidding · Properties, Cars & Two-Wheelers across all Bengaluru zones</p>
+      <span class="hero-eyebrow">ðŸ¦ SARFAESI Â· DRT Â· Bank Recovery Auctions</span>
+      <h1 id="hero-title">Bank Auction Properties & Assets â€” <span>Bengaluru</span></h1>
+      <p id="hero-sub">Verified SARFAESI notices Â· Live bidding Â· Properties, Cars & Two-Wheelers across all Bengaluru zones</p>
 
       <div class="hero-stats">
-        <div class="hero-stat"><div class="num stat-listings">—</div><div class="lbl">Total Listings</div></div>
-        <div class="hero-stat"><div class="num stat-live">—</div><div class="lbl">Live Now</div></div>
-        <div class="hero-stat"><div class="num live-visitor-count">—</div><div class="lbl">Live Visitors</div></div>
-        <div class="hero-stat"><div class="num stat-enquiries">—</div><div class="lbl">Enquiries</div></div>
+        <div class="hero-stat"><div class="num stat-listings">â€”</div><div class="lbl">Total Listings</div></div>
+        <div class="hero-stat"><div class="num stat-live">â€”</div><div class="lbl">Live Now</div></div>
+        <div class="hero-stat"><div class="num live-visitor-count">â€”</div><div class="lbl">Live Visitors</div></div>
+        <div class="hero-stat"><div class="num stat-enquiries">â€”</div><div class="lbl">Enquiries</div></div>
       </div>
 
       <div class="hero-actions">
         <button class="btn btn-gold btn-lg" data-section="listings" onclick="document.getElementById('catalog').scrollIntoView({behavior:'smooth'})">
-          🔍 Browse Auctions
+          ðŸ” Browse Auctions
         </button>
         <button class="btn btn-outline-white btn-lg" data-section="kyc">
-          🔐 Login / Register
+          ðŸ” Login / Register
         </button>
       </div>
 
       <!-- Zone Filter (5 custom Bengaluru zones) -->
       <div class="zone-compass">
         <button class="zone-btn" data-zone="">All Zones</button>
-        <button class="zone-btn" data-zone="ZONE1_MG_ROAD"    style="--zone-color:#2ecc71">🟢 MG Road</button>
-        <button class="zone-btn" data-zone="ZONE2_ELECTRONIC_CITY" style="--zone-color:#e67e22">🟠 Electronic City</button>
-        <button class="zone-btn" data-zone="ZONE3_SARJAPUR"   style="--zone-color:#9b59b6">🟣 Sarjapur Road</button>
-        <button class="zone-btn" data-zone="ZONE4_WHITEFIELD" style="--zone-color:#00bcd4">🔵 Whitefield</button>
-        <button class="zone-btn" data-zone="ZONE5_DEVANAHALLI" style="--zone-color:#34495e">⚫ Devanahalli</button>
+        <button class="zone-btn" data-zone="ZONE1_MG_ROAD"    style="--zone-color:#2ecc71">ðŸŸ¢ MG Road</button>
+        <button class="zone-btn" data-zone="ZONE2_ELECTRONIC_CITY" style="--zone-color:#e67e22">ðŸŸ  Electronic City</button>
+        <button class="zone-btn" data-zone="ZONE3_SARJAPUR"   style="--zone-color:#9b59b6">ðŸŸ£ Sarjapur Road</button>
+        <button class="zone-btn" data-zone="ZONE4_WHITEFIELD" style="--zone-color:#00bcd4">ðŸ”µ Whitefield</button>
+        <button class="zone-btn" data-zone="ZONE5_DEVANAHALLI" style="--zone-color:#34495e">âš« Devanahalli</button>
       </div>
       <!-- Direction quick-filter buttons -->
       <div class="zone-compass" style="margin-top:10px;">
         <span style="color:#b8ccee;font-size:12px;align-self:center;">Direction:</span>
         <button class="zone-btn dir-btn" data-dir="">All</button>
-        <button class="zone-btn dir-btn" data-dir="North">↑ North</button>
-        <button class="zone-btn dir-btn" data-dir="South">↓ South</button>
-        <button class="zone-btn dir-btn" data-dir="East">→ East</button>
-        <button class="zone-btn dir-btn" data-dir="West">← West</button>
+        <button class="zone-btn dir-btn" data-dir="North">â†‘ North</button>
+        <button class="zone-btn dir-btn" data-dir="South">â†“ South</button>
+        <button class="zone-btn dir-btn" data-dir="East">â†’ East</button>
+        <button class="zone-btn dir-btn" data-dir="West">â† West</button>
       </div>
     </div>
   </div>
@@ -125,11 +126,11 @@
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
       <div>
         <h2 class="section-title">Active Auction Listings</h2>
-        <p class="section-sub"><span id="listings-count">—</span> listings found</p>
+        <p class="section-sub"><span id="listings-count">â€”</span> listings found</p>
       </div>
       <div style="font-size:13px;color:var(--text-mid);">
-        🔒 Exact address & maps visible to subscribers &nbsp;·&nbsp;
-        🏷️ EMD & bidding for KYC-verified users
+        ðŸ”’ Exact address & maps visible to subscribers &nbsp;Â·&nbsp;
+        ðŸ·ï¸ EMD & bidding for KYC-verified users
       </div>
     </div>
 
@@ -138,17 +139,17 @@
       <div class="filter-row" style="grid-template-columns: 2fr repeat(auto-fill, minmax(140px, 1fr))">
         <div class="filter-group">
           <label>Search</label>
-          <input type="text" id="filter-search" placeholder="Title, bank, area…">
+          <input type="text" id="filter-search" placeholder="Title, bank, areaâ€¦">
         </div>
         <div class="filter-group">
           <label>Zone</label>
           <select id="filter-zone">
             <option value="">All Zones</option>
-            <option value="ZONE1_MG_ROAD">🟢 Zone 1 — MG Road (CBD)</option>
-            <option value="ZONE2_ELECTRONIC_CITY">🟠 Zone 2 — Electronic City</option>
-            <option value="ZONE3_SARJAPUR">🟣 Zone 3 — Sarjapur Road</option>
-            <option value="ZONE4_WHITEFIELD">🔵 Zone 4 — Whitefield</option>
-            <option value="ZONE5_DEVANAHALLI">⚫ Zone 5 — Devanahalli Airport</option>
+            <option value="ZONE1_MG_ROAD">ðŸŸ¢ Zone 1 â€” MG Road (CBD)</option>
+            <option value="ZONE2_ELECTRONIC_CITY">ðŸŸ  Zone 2 â€” Electronic City</option>
+            <option value="ZONE3_SARJAPUR">ðŸŸ£ Zone 3 â€” Sarjapur Road</option>
+            <option value="ZONE4_WHITEFIELD">ðŸ”µ Zone 4 â€” Whitefield</option>
+            <option value="ZONE5_DEVANAHALLI">âš« Zone 5 â€” Devanahalli Airport</option>
           </select>
         </div>
         <div class="filter-group">
@@ -161,10 +162,10 @@
           <label>Direction</label>
           <select id="filter-direction">
             <option value="">All Directions</option>
-            <option value="North">↑ North</option>
-            <option value="South">↓ South</option>
-            <option value="East">→ East</option>
-            <option value="West">← West</option>
+            <option value="North">â†‘ North</option>
+            <option value="South">â†“ South</option>
+            <option value="East">â†’ East</option>
+            <option value="West">â† West</option>
           </select>
         </div>
         <div class="filter-group">
@@ -175,7 +176,7 @@
         </div>
         <div class="filter-group">
           <label>Locality</label>
-          <input type="text" id="filter-area" placeholder="Whitefield, Hebbal…">
+          <input type="text" id="filter-area" placeholder="Whitefield, Hebbalâ€¦">
         </div>
         <div class="filter-group">
           <label>Asset Type</label>
@@ -196,7 +197,7 @@
           </select>
         </div>
         <div class="filter-group">
-          <label>Max Price (₹)</label>
+          <label>Max Price (â‚¹)</label>
           <input type="number" id="filter-max-price" placeholder="e.g. 5000000" step="100000">
         </div>
       </div>
@@ -213,21 +214,21 @@
     <div id="listings-grid" class="listings-grid">
       <div class="text-center" style="padding:60px;grid-column:1/-1;">
         <div class="spinner"></div>
-        <p class="text-muted mt-2">Loading listings…</p>
+        <p class="text-muted mt-2">Loading listingsâ€¦</p>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ═══════════════════════════════════════════════════════════════
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
      SECTION: KYC / LOGIN
-═══════════════════════════════════════════════════════════════ -->
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
 <div id="section-kyc" class="main-section hidden">
   <div class="container section" style="max-width:720px;">
     <div class="kyc-section">
       <div class="kyc-header">
-        <h2>🔐 Secure Login & Identity Verification</h2>
-        <p>OTP-based login · Live camera face scan · PAN verification · Background check</p>
+        <h2>ðŸ” Secure Login & Identity Verification</h2>
+        <p>OTP-based login Â· Live camera face scan Â· PAN verification Â· Background check</p>
       </div>
 
       <!-- Step tabs -->
@@ -268,14 +269,13 @@
 
         <div id="otp-success" class="hidden mt-3">
           <div style="background:#edfaf2;border:1.5px solid #1e8449;border-radius:10px;padding:20px 24px;">
-            <div style="font-size:28px;margin-bottom:8px;">✅</div>
+            <div style="font-size:28px;margin-bottom:8px;">âœ…</div>
             <h3>Logged In!</h3>
             <p class="text-muted">Mobile: <strong class="user-mobile"></strong></p>
             <p class="text-muted">Plan: <strong class="user-plan"></strong></p>
             <div class="flex gap-2 mt-2 flex-wrap">
-              <button class="btn btn-primary btn-sm" onclick="document.querySelector('[data-step=\'2\'].kyc-step').click()">Complete KYC →</button>
+              <button class="btn btn-primary btn-sm" onclick="document.querySelector('[data-step=\'2\'].kyc-step').click()">Complete KYC â†’</button>
               <button class="btn btn-outline btn-sm" data-section="listings">Browse Listings</button>
-              <button class="btn btn-outline btn-sm btn-danger" id="btn-logout">Logout</button>
             </div>
           </div>
         </div>
@@ -292,15 +292,15 @@
 
         <div style="background:#f0f8ff;border:1px solid #b8d4f0;border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:13px;">
           <strong>How it works:</strong><br>
-          1️⃣ Camera opens — align your face in the oval guide<br>
-          2️⃣ Follow the on-screen hints (blink, turn, smile)<br>
-          3️⃣ System scores your liveness to prevent photo spoofing<br>
-          4️⃣ Capture → submit with PAN for admin review
+          1ï¸âƒ£ Camera opens â€” align your face in the oval guide<br>
+          2ï¸âƒ£ Follow the on-screen hints (blink, turn, smile)<br>
+          3ï¸âƒ£ System scores your liveness to prevent photo spoofing<br>
+          4ï¸âƒ£ Capture â†’ submit with PAN for admin review
         </div>
 
         <!-- Camera -->
         <div id="camera-placeholder" style="text-align:center;padding:30px;background:var(--bg-muted);border-radius:12px;margin-bottom:14px;">
-          <div style="font-size:48px;margin-bottom:10px;">📷</div>
+          <div style="font-size:48px;margin-bottom:10px;">ðŸ“·</div>
           <p class="text-muted mb-2">Camera will open here</p>
           <button class="btn btn-primary" id="btn-start-camera">Start Camera Scan</button>
         </div>
@@ -316,16 +316,16 @@
           <div class="liveness-score-bar mt-2">
             <div class="liveness-score-fill" id="liveness-fill" style="width:0%"></div>
           </div>
-          <p class="text-center text-muted mt-1" style="font-size:12px;">Liveness score — wait until green before capturing</p>
+          <p class="text-center text-muted mt-1" style="font-size:12px;">Liveness score â€” wait until green before capturing</p>
           <div class="camera-actions">
-            <button class="btn btn-gold" id="btn-capture" disabled>📸 Capture Photo</button>
+            <button class="btn btn-gold" id="btn-capture" disabled>ðŸ“¸ Capture Photo</button>
           </div>
         </div>
 
         <div id="capture-preview" class="hidden" style="text-align:center;margin-bottom:14px;">
           <img id="preview-img" alt="Captured face" style="border-radius:12px;max-width:300px;margin:0 auto;">
           <div class="camera-actions">
-            <button class="btn btn-outline btn-sm hidden" id="btn-retake">↩ Retake</button>
+            <button class="btn btn-outline btn-sm hidden" id="btn-retake">â†© Retake</button>
           </div>
         </div>
 
@@ -350,14 +350,14 @@
         <button class="btn btn-outline btn-sm mt-1" id="btn-save-profile">Save Profile</button>
 
         <div style="background:#fffde7;border:1px solid #f9d900;border-radius:8px;padding:12px 16px;margin:16px 0;font-size:12.5px;">
-          <strong>🔍 Background Check (Option A — Manual Admin Review)</strong><br>
+          <strong>ðŸ” Background Check (Option A â€” Manual Admin Review)</strong><br>
           After submission, our team verifies your identity and checks for any pending court cases or litigation 
-          using official records. Status is shown within 24–48 hours. 
-          No automated decision is made — a human admin reviews every submission.
+          using official records. Status is shown within 24â€“48 hours. 
+          No automated decision is made â€” a human admin reviews every submission.
         </div>
 
         <button class="btn btn-gold w-full mt-2" id="btn-submit-kyc" disabled>
-          🔒 Submit for Verification
+          ðŸ”’ Submit for Verification
         </button>
       </div>
 
@@ -366,7 +366,7 @@
         <h3 style="margin-bottom:16px;">Verification Status</h3>
         <div id="kyc-status-display">
           <div class="kyc-status-card not_started">
-            <div class="kyc-status-icon">⭕</div>
+            <div class="kyc-status-icon">â­•</div>
             <div>
               <div class="kyc-status-title">Not Started</div>
               <div class="text-muted">Complete OTP login and camera scan to verify your identity.</div>
@@ -377,11 +377,11 @@
         <div class="mt-3">
           <h4>What you unlock after verification:</h4>
           <ul style="margin-top:10px;list-style:none;display:flex;flex-direction:column;gap:8px;">
-            <li>✅ Place live bids on auction listings (with Pro plan)</li>
-            <li>✅ Download SARFAESI sale notices & valuation reports</li>
-            <li>✅ Access exact property address and coordinates</li>
-            <li>✅ Request site / yard inspection visits</li>
-            <li>✅ Set proxy / auto-bid limits</li>
+            <li>âœ… Place live bids on auction listings (with Pro plan)</li>
+            <li>âœ… Download SARFAESI sale notices & valuation reports</li>
+            <li>âœ… Access exact property address and coordinates</li>
+            <li>âœ… Request site / yard inspection visits</li>
+            <li>âœ… Set proxy / auto-bid limits</li>
           </ul>
         </div>
       </div>
@@ -390,9 +390,9 @@
   </div>
 </div>
 
-<!-- ═══════════════════════════════════════════════════════════════
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
      SECTION: SUBSCRIPTION PLANS
-═══════════════════════════════════════════════════════════════ -->
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
 <div id="section-plans" class="main-section hidden">
   <div class="container section">
     <h2 class="section-title text-center">Subscription Plans</h2>
@@ -403,7 +403,7 @@
       <!-- Free -->
       <div class="plan-card">
         <div class="plan-name">Free Explorer</div>
-        <div class="plan-price"><sup>₹</sup>0<span>/forever</span></div>
+        <div class="plan-price"><sup>â‚¹</sup>0<span>/forever</span></div>
         <ul class="plan-features">
           <li>Browse all listings</li>
           <li>View public area & zone</li>
@@ -419,49 +419,49 @@
       <!-- Basic Buyer -->
       <div class="plan-card">
         <div class="plan-name">Basic Buyer</div>
-        <div class="plan-price"><sup>₹</sup>999<span>/30 days</span></div>
+        <div class="plan-price"><sup>â‚¹</sup>999<span>/30 days</span></div>
         <ul class="plan-features">
           <li>Everything in Free</li>
-          <li>✅ Exact address & maps</li>
-          <li>✅ Inspection visit booking</li>
+          <li>âœ… Exact address & maps</li>
+          <li>âœ… Inspection visit booking</li>
           <li class="no">Document downloads</li>
           <li class="no">Live bidding</li>
           <li class="no">Proxy auto-bidding</li>
         </ul>
         <button class="btn btn-outline w-full plan-subscribe-btn" data-plan="basic_buyer" data-price="999">
-          Subscribe — ₹999
+          Subscribe â€” â‚¹999
         </button>
       </div>
 
       <!-- Pro Auction Pass -->
       <div class="plan-card featured">
         <div class="plan-name">Pro Auction Pass</div>
-        <div class="plan-price"><sup>₹</sup>2,499<span>/30 days</span></div>
+        <div class="plan-price"><sup>â‚¹</sup>2,499<span>/30 days</span></div>
         <ul class="plan-features">
           <li>Everything in Basic Buyer</li>
-          <li>✅ SARFAESI document downloads</li>
-          <li>✅ Live online bidding</li>
-          <li>✅ Proxy / auto-bidding</li>
-          <li>✅ Outbid SMS / WhatsApp alerts</li>
+          <li>âœ… SARFAESI document downloads</li>
+          <li>âœ… Live online bidding</li>
+          <li>âœ… Proxy / auto-bidding</li>
+          <li>âœ… Outbid SMS / WhatsApp alerts</li>
         </ul>
         <button class="btn btn-gold w-full plan-subscribe-btn" data-plan="pro_auction_pass" data-price="2499">
-          Subscribe — ₹2,499
+          Subscribe â€” â‚¹2,499
         </button>
       </div>
 
       <!-- Investor Annual -->
       <div class="plan-card">
         <div class="plan-name">Investor Annual</div>
-        <div class="plan-price"><sup>₹</sup>19,999<span>/year</span></div>
+        <div class="plan-price"><sup>â‚¹</sup>19,999<span>/year</span></div>
         <ul class="plan-features">
           <li>Everything in Pro Pass</li>
-          <li>✅ 365-day access</li>
-          <li>✅ Priority KYC review</li>
-          <li>✅ Dedicated account manager</li>
-          <li>✅ CSV / bulk export of listings</li>
+          <li>âœ… 365-day access</li>
+          <li>âœ… Priority KYC review</li>
+          <li>âœ… Dedicated account manager</li>
+          <li>âœ… CSV / bulk export of listings</li>
         </ul>
         <button class="btn btn-primary w-full plan-subscribe-btn" data-plan="investor_annual" data-price="19999">
-          Subscribe — ₹19,999/yr
+          Subscribe â€” â‚¹19,999/yr
         </button>
       </div>
 
@@ -486,7 +486,7 @@
         </select>
       </div>
       <div class="form-group mb-2">
-        <label>Amount (₹)</label>
+        <label>Amount (â‚¹)</label>
         <input type="number" id="emd-amount" placeholder="Enter amount" min="1000" step="1000">
       </div>
       <button class="btn btn-primary w-full" id="btn-pay-emd">Pay Now</button>
@@ -495,12 +495,12 @@
   </div>
 </div>
 
-<!-- ═══════════════════════════════════════════════════════════════
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
      SECTION: ENQUIRIES / LEAD FORM
-═══════════════════════════════════════════════════════════════ -->
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
 <div id="section-enquiries" class="main-section hidden">
   <div class="container section" style="max-width:650px;">
-    <h2 class="section-title">📩 Property Enquiry</h2>
+    <h2 class="section-title">ðŸ“© Property Enquiry</h2>
     <p class="section-sub">Fill in your details and our team will contact you with full property information, inspection dates, and bidding guidance.</p>
 
     <form class="enquiry-form" id="enquiry-form">
@@ -531,7 +531,7 @@
         </div>
         <div class="form-group full">
           <label>Message / Specific Requirement</label>
-          <textarea id="enq-note" placeholder="Tell us what you're looking for — location, budget, asset type…"></textarea>
+          <textarea id="enq-note" placeholder="Tell us what you're looking for â€” location, budget, asset typeâ€¦"></textarea>
         </div>
         <div class="form-group full">
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;">
@@ -541,7 +541,7 @@
         </div>
       </div>
       <button type="submit" class="btn btn-gold w-full mt-2" style="font-size:16px;">
-        📩 Submit Enquiry
+        ðŸ“© Submit Enquiry
       </button>
       <p class="text-muted mt-1 text-center" style="font-size:12px;">
         By submitting, you agree to be contacted by our team. No spam.
@@ -550,12 +550,12 @@
   </div>
 </div>
 
-<!-- ═══════════════════════════════════════════════════════════════
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
      SECTION: MY ACTIVITY
-═══════════════════════════════════════════════════════════════ -->
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
 <div id="section-my-activity" class="main-section hidden">
   <div class="container section">
-    <h2 class="section-title">📋 My Activity</h2>
+    <h2 class="section-title">ðŸ“‹ My Activity</h2>
     <p class="section-sub">Your watchlist, bid history, payment receipts and KYC status</p>
 
     <button class="btn btn-primary mb-2" id="btn-load-activity">Load My Activity</button>
@@ -563,21 +563,21 @@
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;flex-wrap:wrap;" class="mt-3">
 
       <div style="background:white;border-radius:var(--radius-lg);padding:24px;box-shadow:var(--shadow);border:1px solid var(--border);">
-        <h3 style="margin-bottom:14px;">⭐ Saved Listings</h3>
+        <h3 style="margin-bottom:14px;">â­ Saved Listings</h3>
         <div id="activity-watchlist"><p class="text-muted">Click "Load My Activity" to view.</p></div>
       </div>
 
       <div style="background:white;border-radius:var(--radius-lg);padding:24px;box-shadow:var(--shadow);border:1px solid var(--border);">
-        <h3 style="margin-bottom:14px;">💳 Payment History</h3>
+        <h3 style="margin-bottom:14px;">ðŸ’³ Payment History</h3>
         <div id="activity-payments"><p class="text-muted">Click "Load My Activity" to view.</p></div>
       </div>
 
       <div style="background:white;border-radius:var(--radius-lg);padding:24px;box-shadow:var(--shadow);border:1px solid var(--border);grid-column:1/-1;">
-        <h3 style="margin-bottom:14px;">🔐 KYC & Verification</h3>
+        <h3 style="margin-bottom:14px;">ðŸ” KYC & Verification</h3>
         <div id="activity-kyc">
-          <p class="text-muted">KYC status: <strong id="activity-kyc-status">—</strong></p>
-          <p class="text-muted mt-1">Legal check: <strong id="activity-legal-status">—</strong></p>
-          <button class="btn btn-outline btn-sm mt-2" data-section="kyc">Go to KYC →</button>
+          <p class="text-muted">KYC status: <strong id="activity-kyc-status">â€”</strong></p>
+          <p class="text-muted mt-1">Legal check: <strong id="activity-legal-status">â€”</strong></p>
+          <button class="btn btn-outline btn-sm mt-2" data-section="kyc">Go to KYC â†’</button>
         </div>
       </div>
 
@@ -585,28 +585,28 @@
   </div>
 </div>
 
-<!-- ═══════════════════════════════════════════════════════════════
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
      LISTING DETAIL MODAL
-═══════════════════════════════════════════════════════════════ -->
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
 <div class="modal-overlay" id="listing-modal">
   <div class="modal-box">
     <div class="modal-header">
       <h2 id="modal-title">Listing Details</h2>
-      <button class="modal-close" onclick="document.getElementById('listing-modal').classList.remove('open')">✕</button>
+      <button class="modal-close" onclick="document.getElementById('listing-modal').classList.remove('open')">âœ•</button>
     </div>
     <div class="modal-body">
       <div id="modal-loading" style="text-align:center;padding:40px;">
         <div class="spinner"></div>
-        <p class="text-muted mt-2">Loading…</p>
+        <p class="text-muted mt-2">Loadingâ€¦</p>
       </div>
       <div id="modal-content" class="hidden"></div>
     </div>
   </div>
 </div>
 
-<!-- ═══════════════════════════════════════════════════════════════
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
      FOOTER
-═══════════════════════════════════════════════════════════════ -->
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
 <footer>
   <div class="container">
     <div class="footer-grid">
@@ -617,7 +617,7 @@
           recovery listings across all city zones. Properties, vehicles, and commercial assets.
         </p>
         <div class="mt-2" style="font-size:12px;color:#5a7a9a;">
-          📧 info@bidbengaluru.com &nbsp;·&nbsp; 📞 1800-XXX-XXXX
+          ðŸ“§ info@bidbengaluru.com &nbsp;Â·&nbsp; ðŸ“ž 1800-XXX-XXXX
         </div>
       </div>
       <div class="footer-col">
@@ -651,19 +651,22 @@
       </div>
     </div>
     <div class="footer-disclaimer">
-      ⚠️ Disclaimer: BidBengaluru is an information and bidding facilitation platform. 
+      âš ï¸ Disclaimer: BidBengaluru is an information and bidding facilitation platform. 
       All auction notices are sourced from bank/institution publications. Buyers are advised to 
       independently verify SARFAESI notices, encumbrance certificates, possession status, and 
       title documents before bidding. BidBengaluru does not guarantee title, possession, or freedom 
       from litigation for any listed asset.
     </div>
     <div class="footer-bottom">
-      <span>© 2026 BidBengaluru. All rights reserved.</span>
-      <span style="font-size:11px;">Built for Bengaluru's auction buyers · SARFAESI Sec. 13(2) Compliant Portal</span>
+      <span>Â© 2026 BidBengaluru. All rights reserved.</span>
+      <span style="font-size:11px;">Built for Bengaluru's auction buyers Â· SARFAESI Sec. 13(2) Compliant Portal</span>
     </div>
   </div>
 </footer>
 
-<script type="module" src="/static/js/app.js?v=3"></script>
+<script type="module" src="/static/js/app.js?v=6"></script>
 </body>
 </html>
+
+
+

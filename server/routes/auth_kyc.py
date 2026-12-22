@@ -1,16 +1,19 @@
-import base64
+﻿import base64
 import random
 import re
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Depends
 
 from server.config import settings
 from server.db import get_conn
 from server.schemas import (
     ConsentRequest, KycSubmitRequest, OtpSendRequest, OtpVerifyRequest, ProfileUpdateRequest
 )
-from server.security import create_access_token, hash_otp, verify_otp_hash
+from server.security import (
+    create_access_token, create_refresh_token, hash_otp, verify_otp_hash,
+    blacklist_token, require_user
+)
 from server.services.kyc_provider import verify_pan, check_liveness, validate_pan_format
 from server.services.legal_check import run_legal_check
 from server.services.sms_otp import send_otp
@@ -61,7 +64,7 @@ async def send_otp_route(payload: OtpSendRequest):
     # In demo mode expose OTP in response (remove this in production with real SMS)
     if not sms_sent:
         response["demo_otp"] = otp_code
-        response["demo_note"] = "SMS not configured — OTP shown here for development only"
+        response["demo_note"] = "SMS not configured â€” OTP shown here for development only"
     return response
 
 
@@ -85,10 +88,20 @@ def verify_otp(payload: OtpVerifyRequest):
         )
         updated = dict(conn.execute("SELECT * FROM users WHERE mobile = ?", (mobile,)).fetchone())
 
-    token = create_access_token(mobile=updated["mobile"], role=updated["role"])
+    # Create both access and refresh tokens
+    access_data = create_access_token(
+        mobile=updated["mobile"],
+        role=updated["role"],
+        kyc_status=updated["kyc_status"],
+        active_plan=updated["active_plan"]
+    )
+    refresh_data = create_refresh_token(mobile=updated["mobile"])
+    
     return {
-        "access_token": token,
+        "access_token": access_data["token"],
+        "refresh_token": refresh_data["token"],
         "token_type": "bearer",
+        "expires_in": 900,  # 15 minutes in seconds
         "mobile": updated["mobile"],
         "role": updated["role"],
         "kyc_status": updated["kyc_status"],
@@ -98,10 +111,119 @@ def verify_otp(payload: OtpVerifyRequest):
     }
 
 
+@router.post("/auth/refresh")
+def refresh_tokens(request: Request):
+    """
+    Refresh endpoint: validates refresh token, blacklists it, issues new access + refresh tokens.
+    
+    Expects: Authorization: Bearer <refresh_token>
+    Returns: new access_token and refresh_token
+    """
+    auth_header = request.headers.get("authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Refresh token required")
+    
+    refresh_token = auth_header.split(" ", 1)[1].strip()
+    
+    try:
+        import jwt
+        from server.config import settings
+        
+        # Decode and validate refresh token
+        payload = jwt.decode(refresh_token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+        mobile = payload.get("sub")
+        jti = payload.get("jti")
+        token_type = payload.get("token_type")
+        exp_timestamp = payload.get("exp")
+        
+        if not mobile or not jti or token_type != "refresh":
+            raise HTTPException(status_code=401, detail="Invalid refresh token")
+        
+        # Check if already blacklisted
+        from server.security import is_token_blacklisted
+        if is_token_blacklisted(jti):
+            raise HTTPException(status_code=401, detail="Refresh token has been revoked")
+        
+        # Get user data
+        with get_conn() as conn:
+            user = conn.execute("SELECT * FROM users WHERE mobile = ?", (mobile,)).fetchone()
+            if not user or not user["otp_verified"]:
+                raise HTTPException(status_code=401, detail="User not found or not verified")
+            user = dict(user)
+        
+        # Blacklist the old refresh token
+        expires_at = datetime.fromtimestamp(exp_timestamp, tz=timezone.utc).isoformat()
+        blacklist_token(jti, mobile, "refresh", "refreshed", expires_at)
+        
+        # Issue new tokens
+        access_data = create_access_token(
+            mobile=user["mobile"],
+            role=user["role"],
+            kyc_status=user["kyc_status"],
+            active_plan=user["active_plan"]
+        )
+        refresh_data = create_refresh_token(mobile=user["mobile"])
+        
+        return {
+            "access_token": access_data["token"],
+            "refresh_token": refresh_data["token"],
+            "token_type": "bearer",
+            "expires_in": 900,
+        }
+    
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Refresh token expired. Please login again.")
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+
+
 @router.post("/auth/logout")
-def logout():
-    # JWT is stateless; client clears the token. Log the event.
-    return {"status": "logged_out"}
+def logout(request: Request, user=Depends(require_user)):
+    """
+    Logout: blacklist both access and refresh tokens.
+    
+    Expects: Authorization: Bearer <access_token>
+    Optional: X-Refresh-Token header with refresh token to blacklist both
+    """
+    import jwt
+    from server.config import settings
+    
+    auth_header = request.headers.get("authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Access token required")
+    
+    access_token = auth_header.split(" ", 1)[1].strip()
+    
+    try:
+        # Decode access token to get jti and expiry
+        payload = jwt.decode(access_token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+        access_jti = payload.get("jti")
+        access_exp = payload.get("exp")
+        mobile = payload.get("sub")
+        
+        if access_jti and access_exp:
+            expires_at = datetime.fromtimestamp(access_exp, tz=timezone.utc).isoformat()
+            blacklist_token(access_jti, mobile, "access", "logout", expires_at)
+        
+        # Also blacklist refresh token if provided
+        refresh_token_header = request.headers.get("x-refresh-token")
+        if refresh_token_header:
+            try:
+                refresh_payload = jwt.decode(refresh_token_header, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+                refresh_jti = refresh_payload.get("jti")
+                refresh_exp = refresh_payload.get("exp")
+                
+                if refresh_jti and refresh_exp:
+                    expires_at = datetime.fromtimestamp(refresh_exp, tz=timezone.utc).isoformat()
+                    blacklist_token(refresh_jti, mobile, "refresh", "logout", expires_at)
+            except jwt.PyJWTError:
+                pass  # Ignore invalid refresh token during logout
+        
+        return {"status": "logged_out", "message": "Tokens have been revoked"}
+    
+    except jwt.PyJWTError:
+        # Even if token is invalid, consider logout successful
+        return {"status": "logged_out"}
 
 
 @router.post("/kyc/submit")
@@ -225,7 +347,7 @@ async def submit_kyc(payload: KycSubmitRequest, request: Request):
         "face_captured": filename,
         "message": (
             "KYC submitted successfully. Your identity and background check is under review. "
-            "You will receive an SMS once verification is complete (within 24–48 hours)."
+            "You will receive an SMS once verification is complete (within 24â€“48 hours)."
         ),
     }
 
@@ -279,3 +401,5 @@ def record_consent(payload: ConsentRequest, request: Request):
             (mobile, payload.policy_type, payload.policy_version, ip, now),
         )
     return {"status": "recorded", "policy_type": payload.policy_type, "policy_version": payload.policy_version}
+
+

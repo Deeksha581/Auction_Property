@@ -1,21 +1,39 @@
 import base64
+import binascii
+import io
 import os
 import random
 import sqlite3
+import uuid
 from datetime import datetime, timezone
-from typing import List
+from typing import List, Literal
+from dotenv import load_dotenv
+from PIL import Image, UnidentifiedImageError
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Header, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-DB_PATH = os.getenv("DATABASE_PATH", "auction.db")
+load_dotenv()
+# This standalone demo has a legacy listing schema. Keep its data separate from
+# the production server database configured by DATABASE_PATH.
+DB_PATH = os.getenv("AUCTION_DEMO_DATABASE_PATH", "auction_v2.db")
 os.makedirs("media", exist_ok=True)
 os.makedirs("uploads/kyc", exist_ok=True)
+PRIVATE_KYC_DIR = os.path.abspath(os.path.join("data", "private_kyc"))
+os.makedirs(PRIVATE_KYC_DIR, exist_ok=True)
 
 app = FastAPI(title="BidBengaluru — Bank Auction Portal")
+
+def require_admin(x_admin_key: str | None = Header(default=None)):
+    expected = os.getenv("ADMIN_API_KEY", "")
+    if not expected:
+        raise HTTPException(status_code=503, detail="Admin is not configured. Set ADMIN_API_KEY in the server environment.")
+    import hmac
+    if not x_admin_key or not hmac.compare_digest(x_admin_key, expected):
+        raise HTTPException(status_code=401, detail="Admin key required.")
 
 app.add_middleware(
     CORSMiddleware,
@@ -28,11 +46,66 @@ app.add_middleware(
 app.mount("/media", StaticFiles(directory="media"), name="media")
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
+BENGALURU_LOCALITIES = (
+    "cubbon road", "shivajinagar", "tasker town", "commercial street", "infantry road", "cunningham road", "vasanth nagar",
+    "brigade road", "residency road", "ashok nagar", "shanthala nagar", "richmond town", "langford town", "shanthi nagar",
+    "trinity circle", "ulsoor", "halasuru", "victoria layout", "austin town", "cambridge layout", "indiranagar",
+    "church street", "st. marks road", "lavelle road", "vittal mallya road", "kasturba road", "cubbon park", "vidhana soudha",
+    "bommasandra", "hebbagodi", "chandapura", "surya city", "attibele", "electronic city", "veerasandra", "huskur", "rayasandra", "anekal road", "dommasandra",
+    "neeladri nagar", "bettadasanapura", "hulimavu", "begur", "koppa gate", "jigani", "konappana agrahara", "singasandra", "kudlu gate", "bommanahalli",
+    "haralur", "kasavanahalli", "hadosiddapura", "choodasandra", "gattahalli", "kodathi", "carmelaram", "doddakannelli", "kaikondrahalli", "sulikunte", "sarjapur", "chambenahalli", "bellandur", "iblur", "agara", "hsr layout", "jakkasandra", "koramangala", "kadubeesanahalli", "panathur", "devarabeesanahalli",
+    "varthur", "ramagondanahalli", "siddapura", "borewell road", "thubarahalli", "gunjur", "kadugodi", "hopefarm", "channasandra", "seegehalli", "kannamangala", "soukya road", "hoskote", "hoodi", "mahadevapura", "brookefield", "aecs layout", "kundalahalli", "doddanekkundi", "garudacharpalya", "pattandur agrahara", "nallurhalli", "kr puram",
+    "devanahalli", "sadahalli gate", "chikkajala", "bettahalsoor", "vidyanagar cross", "bagalur", "yelahanka", "jakkur", "boodihal", "budigere cross", "mandur", "sulibele", "aerospace park", "rajankunte", "doddaballapur road", "ivc road", "hegganahalli", "meenakunte", "avathi", "nandi hills", "karahalli", "vidyaranyapura", "swaghat layout",
+    "j.p. nagar", "jp nagar", "j p nagar", "rajajinagar", "hebbal", "gandhi nagar", "srirampura", "thimmenahalli", "bengaluru"
+)
+OUTSIDE_BENGALURU = ("udupi", "ballari", "kalaburagi", "shorapur", "yadgir", "tumkur", "chikkamagaluru", "chitradurga", "hiriyur", "ranebennur")
+
+
+def is_bengaluru_listing(item):
+    """Fail closed on imported records that do not identify a Bengaluru locality."""
+    text = " ".join(str(item.get(k) or "") for k in ("title", "area", "public_area", "exact_address", "location_or_yard")).lower()
+    if any(name in text for name in OUTSIDE_BENGALURU):
+        return False
+    pin = str(item.get("pincode") or "")
+    if pin.startswith("560") or pin.startswith("5621"):
+        return True
+    zone_key = str(item.get("zone_key") or "")
+    if zone_key.startswith(("ZONE1_", "ZONE2_", "ZONE3_", "ZONE4_", "ZONE5_")):
+        return True
+    return any(place in text for place in BENGALURU_LOCALITIES)
+
 
 def get_conn():
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def save_captured_image(data_url: str, kind: str, mobile: str) -> str:
+    """Validate a camera image and save it outside the public static folders."""
+    try:
+        header, encoded = data_url.split(",", 1)
+        raw = base64.b64decode(encoded, validate=True)
+        if not raw or len(raw) > 8 * 1024 * 1024:
+            raise ValueError("Image must be under 8 MB.")
+        image = Image.open(io.BytesIO(raw))
+        image_format = (image.format or "").upper()
+        if image_format not in {"JPEG", "PNG", "WEBP"}:
+            raise ValueError("Use a JPEG, PNG, or WebP camera image.")
+        if image.width < 320 or image.height < 240:
+            raise ValueError("Camera image resolution is too small. Retake the photo more clearly.")
+        image.verify()
+    except (ValueError, binascii.Error, UnidentifiedImageError, OSError) as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid {kind.replace('_', ' ')} camera image: {exc}")
+
+    suffix = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}[image_format]
+    filename = f"{kind}_{mobile}_{uuid.uuid4().hex}{suffix}"
+    filepath = os.path.abspath(os.path.join(PRIVATE_KYC_DIR, filename))
+    if os.path.commonpath([PRIVATE_KYC_DIR, filepath]) != PRIVATE_KYC_DIR:
+        raise HTTPException(status_code=400, detail="Invalid image path.")
+    with open(filepath, "wb") as image_file:
+        image_file.write(raw)
+    return filepath
 
 
 def init_db():
@@ -46,12 +119,19 @@ def init_db():
                 otp_verified INTEGER DEFAULT 0,
                 pan_number TEXT,
                 face_photo_path TEXT,
+                pan_card_photo_path TEXT,
                 kyc_status TEXT DEFAULT 'pending',
+                kyc_rejection_reason TEXT DEFAULT '',
                 active_plan TEXT,
                 created_at TEXT NOT NULL
             )
             """
         )
+        user_cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+        if "pan_card_photo_path" not in user_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN pan_card_photo_path TEXT")
+        if "kyc_rejection_reason" not in user_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN kyc_rejection_reason TEXT DEFAULT ''")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS listings (
@@ -77,7 +157,8 @@ def init_db():
                 status TEXT DEFAULT 'Live Bidding',
                 img1 TEXT,
                 img2 TEXT,
-                video TEXT
+                video TEXT,
+                map_url TEXT DEFAULT ''
             )
             """
         )
@@ -131,6 +212,9 @@ def init_db():
             )
             """
         )
+        listing_cols = {r["name"] for r in conn.execute("PRAGMA table_info(listings)").fetchall()}
+        if "map_url" not in listing_cols:
+            conn.execute("ALTER TABLE listings ADD COLUMN map_url TEXT DEFAULT ''")
 
         existing = conn.execute("SELECT COUNT(*) AS cnt FROM listings").fetchone()["cnt"]
         if existing == 0:
@@ -362,6 +446,11 @@ class ListingCreateRequest(BaseModel):
     img1: str = ""
     img2: str = ""
     video: str = ""
+    map_url: str = ""
+
+
+class MapPinUpdateRequest(BaseModel):
+    map_url: str = Field(..., min_length=8, max_length=1000)
 
 class BidRequest(BaseModel):
     listing_id: int
@@ -403,11 +492,11 @@ def serve_frontend():
 def list_listings():
     with get_conn() as conn:
         rows = conn.execute("SELECT * FROM listings ORDER BY id ASC").fetchall()
-        return [dict(r) for r in rows]
+        return [item for item in (dict(r) for r in rows) if is_bengaluru_listing(item)]
 
 
 @app.post("/api/listings")
-def create_listing(req: ListingCreateRequest):
+def create_listing(req: ListingCreateRequest, _admin=Depends(require_admin)):
     with get_conn() as conn:
         cur = conn.execute(
             """
@@ -415,8 +504,8 @@ def create_listing(req: ListingCreateRequest):
                 notice_code, bank_name, title, zone, area, move_type, wheel_group,
                 item_kind, power_type, fuel_type, specs_summary, location_or_yard,
                 base_price, emd_amount, min_increment, highest_bid, apply_by,
-                auction_date, status, img1, img2, video
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                auction_date, status, img1, img2, video, map_url
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 req.notice_code,
@@ -441,10 +530,23 @@ def create_listing(req: ListingCreateRequest):
                 req.img1,
                 req.img2,
                 req.video,
+                req.map_url,
             ),
         )
         conn.commit()
         return {"status": "created", "id": cur.lastrowid}
+
+
+@app.patch("/api/listings/{listing_id}/map-pin")
+def update_listing_map_pin(listing_id: int, req: MapPinUpdateRequest, _admin=Depends(require_admin)):
+    if not req.map_url.startswith(("https://www.google.com/maps", "https://maps.google.com", "https://maps.app.goo.gl/")):
+        raise HTTPException(status_code=400, detail="Use a Google Maps link copied from the official auction notice.")
+    with get_conn() as conn:
+        cur = conn.execute("UPDATE listings SET map_url = ? WHERE id = ?", (req.map_url, listing_id))
+        conn.commit()
+        if not cur.rowcount:
+            raise HTTPException(status_code=404, detail="Listing not found.")
+    return {"status": "updated", "id": listing_id}
 
 
 @app.get("/api/bids/{listing_id}")
@@ -614,7 +716,7 @@ def create_payment_order(req: PaymentOrderRequest):
 
 
 @app.get("/api/enquiries")
-def list_enquiries():
+def list_enquiries(_admin=Depends(require_admin)):
     with get_conn() as conn:
         rows = conn.execute("SELECT * FROM enquiries ORDER BY id DESC").fetchall()
         return [dict(r) for r in rows]
@@ -639,7 +741,7 @@ async def create_enquiry(req: EnquiryRequest):
 
 
 @app.patch("/api/enquiries/{lead_id}")
-def update_enquiry_status(lead_id: int, req: LeadStatusUpdate):
+def update_enquiry_status(lead_id: int, req: LeadStatusUpdate, _admin=Depends(require_admin)):
     allowed = {"New", "Contacted", "Site Visit Scheduled", "Closed"}
     if req.follow_up_status not in allowed:
         raise HTTPException(status_code=400, detail="Invalid status.")
@@ -651,9 +753,10 @@ def update_enquiry_status(lead_id: int, req: LeadStatusUpdate):
 
 @app.get("/api/stats")
 def get_stats():
+    listing_count = len(list_listings())
     with get_conn() as conn:
         return {
-            "listings_count": conn.execute("SELECT COUNT(*) AS c FROM listings").fetchone()["c"],
+            "listings_count": listing_count,
             "enquiries_count": conn.execute("SELECT COUNT(*) AS c FROM enquiries").fetchone()["c"],
             "bids_count": conn.execute("SELECT COUNT(*) AS c FROM bids").fetchone()["c"],
             "active_visitors": len(manager.active),
