@@ -55,6 +55,20 @@ def place_bid(payload: BidCreateRequest, request: Request, user=Depends(require_
             status_code=403,
             detail="Upgrade to Pro Auction Pass or Investor Annual to place live bids.",
         )
+    
+    # EMD (Earnest Money Deposit) verification
+    with get_conn() as conn:
+        emd_record = conn.execute(
+            """SELECT * FROM emd_payments 
+               WHERE listing_id = ? AND mobile = ? AND status = 'verified'""",
+            (payload.listing_id, user["mobile"])
+        ).fetchone()
+        
+        if not emd_record:
+            raise HTTPException(
+                status_code=402,
+                detail="EMD (Earnest Money Deposit) payment required before bidding. Please pay EMD first."
+            )
 
     now = datetime.now(timezone.utc)
     now_iso = now.isoformat()

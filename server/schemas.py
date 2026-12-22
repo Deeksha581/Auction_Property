@@ -125,7 +125,7 @@ class VisitRequest(BaseModel):
 class PaymentOrderRequest(BaseModel):
     mobile: str = Field(..., min_length=10, max_length=15)
     purpose: str  # subscription | emd | registration
-    plan_key: str = ""
+    plan_key: Optional[str] = None
     listing_id: Optional[int] = None   # For EMD payments — links payment to a listing
     amount_inr: int = Field(..., gt=0)
     method: str = "Razorpay"

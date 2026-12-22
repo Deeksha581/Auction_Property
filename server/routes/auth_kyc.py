@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Request, Depends
 
 from server.config import settings
 from server.db import get_conn
+from server.rate_limit import check_otp_rate_limit, check_login_rate_limit
 from server.schemas import (
     ConsentRequest, KycSubmitRequest, OtpSendRequest, OtpVerifyRequest, ProfileUpdateRequest
 )
@@ -33,6 +34,10 @@ def _clean_mobile(mobile: str) -> str:
 @router.post("/auth/send-otp")
 async def send_otp_route(payload: OtpSendRequest):
     mobile = _clean_mobile(payload.mobile)
+    
+    # Rate limiting: max 3 OTP requests per 10 minutes
+    check_otp_rate_limit(mobile)
+    
     otp_code = f"{random.randint(100000, 999999)}"
     now = datetime.now(timezone.utc)
     expires_at = (now + timedelta(minutes=settings.OTP_EXPIRE_MINUTES)).isoformat()
@@ -69,7 +74,10 @@ async def send_otp_route(payload: OtpSendRequest):
 
 
 @router.post("/auth/verify-otp")
-def verify_otp(payload: OtpVerifyRequest):
+def verify_otp(payload: OtpVerifyRequest, request: Request):
+    # Rate limiting: max 10 login attempts per hour per IP
+    check_login_rate_limit(request)
+    
     mobile = _clean_mobile(payload.mobile)
     now = datetime.now(timezone.utc)
 

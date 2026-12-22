@@ -94,16 +94,38 @@ def create_order(payload: PaymentOrderRequest, user=Depends(require_user)):
             (order["id"], payload.mobile, payload.purpose, payload.plan_key,
              payload.listing_id, payload.amount_inr, payload.method, status, now),
         )
+        conn.commit()
 
-    # In demo mode, also activate the subscription immediately
-    if status == "paid_demo" and payload.plan_key in PLAN_CATALOG:
-        days = PLAN_CATALOG[payload.plan_key]["duration_days"]
-        expires_at = (datetime.now(timezone.utc) + timedelta(days=days)).isoformat()
-        with get_conn() as conn:
-            conn.execute(
-                "UPDATE users SET active_plan = ?, plan_expires_at = ? WHERE mobile = ?",
-                (payload.plan_key, expires_at, payload.mobile),
-            )
+    # In demo mode, auto-process payment
+    if status == "paid_demo":
+        # Handle subscription activation
+        if payload.plan_key in PLAN_CATALOG:
+            days = PLAN_CATALOG[payload.plan_key]["duration_days"]
+            expires_at = (datetime.now(timezone.utc) + timedelta(days=days)).isoformat()
+            with get_conn() as conn:
+                conn.execute(
+                    "UPDATE users SET active_plan = ?, plan_expires_at = ? WHERE mobile = ?",
+                    (payload.plan_key, expires_at, payload.mobile),
+                )
+        
+        # Handle EMD payment
+        if payload.purpose == "emd" and payload.listing_id:
+            # Get the payment ID we just created
+            with get_conn() as conn:
+                payment_row = conn.execute(
+                    "SELECT id FROM payments WHERE order_id = ?", (order["id"],)
+                ).fetchone()
+                
+                if payment_row:
+                    # Create EMD record
+                    conn.execute(
+                        """INSERT OR REPLACE INTO emd_payments 
+                           (listing_id, mobile, payment_id, amount, status, verified_at, created_at)
+                           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                        (payload.listing_id, payload.mobile, payment_row["id"], 
+                         payload.amount_inr, "verified", now, now)
+                    )
+                    conn.commit()
 
     return {
         "order_id": order["id"],
@@ -146,6 +168,21 @@ def verify_payment(payload: PaymentVerifyRequest, user=Depends(require_user)):
                 "UPDATE users SET active_plan = ?, plan_expires_at = ? WHERE mobile = ?",
                 (payment["plan_key"], expires_at, payment["mobile"]),
             )
+    
+    # Handle EMD payment
+    if payment["purpose"] == "emd" and payment["listing_id"]:
+        with get_conn() as conn:
+            payment_id = conn.execute(
+                "SELECT id FROM payments WHERE order_id = ?", (payload.razorpay_order_id,)
+            ).fetchone()["id"]
+            conn.execute(
+                """INSERT OR REPLACE INTO emd_payments 
+                   (listing_id, mobile, payment_id, amount, status, verified_at, created_at)
+                   VALUES (?, ?, ?, ?, 'verified', ?, ?)""",
+                (payment["listing_id"], payment["mobile"], payment_id, 
+                 payment["amount_inr"], now, now)
+            )
+            conn.commit()
 
     return {"status": "paid", "order_id": payload.razorpay_order_id, "payment_id": payload.razorpay_payment_id}
 
